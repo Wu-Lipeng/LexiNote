@@ -221,7 +221,12 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         }
         Page.LIBRARY -> Library(books, importFile, createWordbook, renameBook, deleteBook, onBack = { page = Page.HOME }) { book -> selectedBook = book; page = Page.WORDBOOK }
         Page.WORDBOOK -> selectedBook?.let { WordbookEntries(it, deleteEntry, onBack = { page = Page.LIBRARY }) { entry -> selected = entry; page = Page.DETAIL } }
-        Page.DETAIL -> selected?.let { Detail(it, onBack = { page = Page.WORDBOOK }) }
+        Page.DETAIL -> selected?.let { entry -> Detail(entry, onBack = { page = Page.WORDBOOK }, onNoteChanged = { note ->
+            repo.updateNote(entry.id, note)
+            books = repo.loadBooks(); entries = repo.load()
+            selectedBook = books.firstOrNull { it.id == selectedBook?.id }
+            selected = selectedBook?.entries?.firstOrNull { it.id == entry.id }
+        }) }
         Page.STUDY_SCOPE -> StudyScopePage(
             books = books,
             studyScope = studyScope,
@@ -489,14 +494,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     val finished = reviewProgress.isComplete(sessionTotal)
     var reveal by remember(card?.id) { mutableStateOf(false) }
     if (showNote && card != null) {
-        var draft by rememberSaveable(card.id) { mutableStateOf(card.note) }
-        AlertDialog(
-            onDismissRequest = { showNote = false },
-            title = { Text("${card.word} 的笔记") },
-            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = { Text("笔记") }, minLines = 4) },
-            confirmButton = { TextButton(onClick = { onNoteChanged(card, draft); showNote = false }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { showNote = false }) { Text("取消") } }
-        )
+        NoteDialog(card, onDismiss = { showNote = false }, onSave = { onNoteChanged(card, it); showNote = false })
     }
     if (showLookup) {
         ReviewLookupPage(dictionaryConfig, searchHistory, books, onLookup, onSaveToBook, onCreateBook, onDeleteHistory, onBack = { showLookup = false })
@@ -693,13 +691,34 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     deletingEntry?.let { entry -> ConfirmDeleteDialog("删除词条", "确定从“${book.title}”删除“${entry.word}”吗？", onDismiss = { deletingEntry = null }) { onDeleteEntry(book.id, entry.id); deletingEntry = null } }
 }
 
-@Composable private fun Detail(entry: WordEntry, onBack: () -> Unit) {
+@Composable private fun NoteDialog(entry: WordEntry, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var draft by rememberSaveable(entry.id) { mutableStateOf(entry.note) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${entry.word} 的笔记") },
+        text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = { Text("笔记") }, minLines = 4) },
+        confirmButton = { TextButton(onClick = { onSave(draft) }) { Text("保存") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+@Composable private fun Detail(entry: WordEntry, onBack: () -> Unit, onNoteChanged: (String) -> Unit) {
+    var showNote by remember(entry.id) { mutableStateOf(false) }
+    if (showNote) NoteDialog(entry, onDismiss = { showNote = false }, onSave = { onNoteChanged(it); showNote = false })
     Scaffold(topBar = { BackBar(entry.word, onBack) }) { padding -> LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { if (entry.phonetic.isNotBlank()) Text(entry.phonetic, style = MaterialTheme.typography.titleMedium) }
         item { Text(entry.meanings.joinToString("\n"), style = MaterialTheme.typography.titleLarge) }
         entry.example.takeIf { it.isNotBlank() }?.let { item { Text("例句\n$it") } }
         entry.sourceSentence?.takeIf { it.isNotBlank() }?.let { item { Text("原文\n$it") } }
-        entry.note.takeIf { it.isNotBlank() }?.let { item { Text("笔记\n$it") } }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text("笔记")
+                    Text(entry.note.ifBlank { "暂无笔记" })
+                }
+                IconButton(onClick = { showNote = true }) { Icon(Icons.Default.Edit, contentDescription = "编辑笔记") }
+            }
+        }
         entry.source?.let { item { Text("来源：${it.title}${it.pageLabel?.let { page -> " · 第 $page 页" } ?: ""}", style = MaterialTheme.typography.bodySmall) } }
     } }
 }
