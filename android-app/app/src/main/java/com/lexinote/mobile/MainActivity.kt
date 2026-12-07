@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
@@ -203,6 +204,10 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             onSaveToBook = saveDictionaryEntry,
             onCreateBook = createWordbook,
             onDeleteHistory = deleteHistory,
+            onNoteChanged = { entry, note ->
+                repo.updateNote(entry.id, note)
+                entries = repo.load(); books = repo.loadBooks()
+            },
             onMarkedChanged = { entry, marked ->
                 repo.updateMarked(entry.id, marked)
                 entries = repo.load()
@@ -472,16 +477,27 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
+@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onNoteChanged: (WordEntry, String) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
     var queueIds by remember(mode) { mutableStateOf(ReviewSession.shuffledIds(entries, mode)) }
     var reviewProgress by remember(mode) { mutableStateOf(ReviewProgress()) }
     var showLookup by remember { mutableStateOf(false) }
+    var showNote by remember { mutableStateOf(false) }
     val sessionTotal = queueIds.size
     val card = queueIds.getOrNull(reviewProgress.currentIndex)?.let { id -> entries.firstOrNull { it.id == id } }
     val completed = reviewProgress.reviewedIndices.size
     val progress = if (sessionTotal == 0) 1f else completed.toFloat() / sessionTotal
     val finished = reviewProgress.isComplete(sessionTotal)
     var reveal by remember(card?.id) { mutableStateOf(false) }
+    if (showNote && card != null) {
+        var draft by rememberSaveable(card.id) { mutableStateOf(card.note) }
+        AlertDialog(
+            onDismissRequest = { showNote = false },
+            title = { Text("${card.word} 的笔记") },
+            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = { Text("笔记") }, minLines = 4) },
+            confirmButton = { TextButton(onClick = { onNoteChanged(card, draft); showNote = false }) { Text("保存") } },
+            dismissButton = { TextButton(onClick = { showNote = false }) { Text("取消") } }
+        )
+    }
     if (showLookup) {
         ReviewLookupPage(dictionaryConfig, searchHistory, books, onLookup, onSaveToBook, onCreateBook, onDeleteHistory, onBack = { showLookup = false })
     } else Scaffold(containerColor = Color(0xFFF8F8F3)) { padding ->
@@ -492,6 +508,9 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (!finished) {
+                    IconButton(onClick = { showNote = true }, enabled = card != null, modifier = Modifier.align(Alignment.CenterStart)) {
+                        Icon(Icons.Default.MenuBook, contentDescription = if (card?.note.isNullOrBlank()) "添加笔记" else "查看和编辑笔记", tint = if (card?.note.isNullOrBlank()) LocalContentColor.current else Color(0xFF3B8F72))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { reviewProgress = reviewProgress.goBack() }, enabled = reviewProgress.canGoBack()) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "上一个单词")

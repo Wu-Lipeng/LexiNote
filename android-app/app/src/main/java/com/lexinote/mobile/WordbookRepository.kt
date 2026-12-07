@@ -56,7 +56,8 @@ class WordbookRepository(context: Context) {
             savedDate = existing?.savedDate ?: Instant.now().toString(),
             review = existing?.review ?: Review(),
             marked = existing?.marked ?: false,
-            tags = existing?.tags ?: emptyList()
+            tags = existing?.tags ?: emptyList(),
+            note = existing?.note.orEmpty()
         )
         books[index] = books[index].copy(entries = (books[index].entries.filterNot { it.id == entry.id } + entry).sortedBy { it.word.lowercase() })
         saveBooks(books)
@@ -71,13 +72,17 @@ class WordbookRepository(context: Context) {
             val local = existing[incoming.id]
             existing[incoming.id] = incoming.copy(
                 review = local?.review ?: incoming.review,
-                marked = local?.marked ?: incoming.marked
+                marked = local?.marked ?: incoming.marked,
+                note = local?.note ?: incoming.note
             )
         }
         val book = StoredWordbook(bookId, books.getOrNull(index)?.title ?: title, existing.values.sortedBy { it.word.lowercase() })
         if (index >= 0) books[index] = book else books.add(book)
         saveBooks(books.sortedBy { it.title.lowercase() })
         return file.entries.size
+    }
+    fun updateNote(entryId: String, note: String) {
+        saveBooks(loadBooks().map { book -> book.copy(entries = book.entries.map { entry -> if (entry.id == entryId) entry.copy(note = note) else entry }) })
     }
     fun updateReview(entryId: String, review: Review) {
         saveBooks(loadBooks().map { book -> book.copy(entries = book.entries.map { entry -> if (entry.id == entryId) entry.copy(review = review) else entry }) })

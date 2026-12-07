@@ -24,7 +24,8 @@ import kotlinx.serialization.Serializable
     val savedDate: String? = null,
     val review: Review = Review(),
     val marked: Boolean = false,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val note: String = ""
 )
 @Serializable data class Source(val title: String = "", val pageLabel: String? = null, val url: String? = null)
 @Serializable data class Review(val status: String = "new", val repetitions: Int = 0, val ease: Double = 2.5, val nextReviewAt: Long? = null, val intervalDays: Int = 0)
