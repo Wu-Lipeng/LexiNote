@@ -680,7 +680,12 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         Column(Modifier.padding(padding)) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(16.dp), label = { Text("搜索单词或释义") }, singleLine = true)
             LazyColumn { items(visible, key = { it.id }) { entry ->
-                ListItem(headlineContent = { Text(entry.word, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(entry.meanings.firstOrNull() ?: "暂无释义", maxLines = 1, overflow = TextOverflow.Ellipsis) }, trailingContent = { if (editing) IconButton(onClick = { deletingEntry = entry }) { Icon(Icons.Default.Delete, "删除词条") } }, modifier = Modifier.clickable(enabled = !editing) { onOpen(entry) })
+                ListItem(headlineContent = { Text(entry.word, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(entry.meanings.firstOrNull() ?: "暂无释义", maxLines = 1, overflow = TextOverflow.Ellipsis) }, trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (entry.note.isNotBlank()) Icon(Icons.Default.MenuBook, contentDescription = "有笔记", tint = Color(0xFF3B8F72))
+                        if (editing) IconButton(onClick = { deletingEntry = entry }) { Icon(Icons.Default.Delete, "删除词条") }
+                    }
+                }, modifier = Modifier.clickable(enabled = !editing) { onOpen(entry) })
                 HorizontalDivider()
             } }
         }
@@ -694,6 +699,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         item { Text(entry.meanings.joinToString("\n"), style = MaterialTheme.typography.titleLarge) }
         entry.example.takeIf { it.isNotBlank() }?.let { item { Text("例句\n$it") } }
         entry.sourceSentence?.takeIf { it.isNotBlank() }?.let { item { Text("原文\n$it") } }
+        entry.note.takeIf { it.isNotBlank() }?.let { item { Text("笔记\n$it") } }
         entry.source?.let { item { Text("来源：${it.title}${it.pageLabel?.let { page -> " · 第 $page 页" } ?: ""}", style = MaterialTheme.typography.bodySmall) } }
     } }
 }
