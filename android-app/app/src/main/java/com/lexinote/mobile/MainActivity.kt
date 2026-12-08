@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -53,13 +54,50 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF155E75))) { LexiNoteApp() } }
+        setContent { LexiNoteThemeRoot() }
     }
 }
 
 private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, SETTINGS }
 
-@Composable private fun LexiNoteApp() {
+private enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+@Composable private fun LexiNoteThemeRoot() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
+    var themeMode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("themeMode", "LIGHT") ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT)) }
+    var warmBackground by remember { mutableStateOf(preferences.getBoolean("warmBackground", false)) }
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    SideEffect {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val barStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+        (context as? ComponentActivity)?.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+    }
+    val base = if (dark) darkColorScheme(primary = Color(0xFF8DD5C0)) else lightColorScheme(primary = Color(0xFF155E75))
+    val background = if (dark) {
+        if (warmBackground) Color(0xFF211D19) else Color(0xFF111412)
+    } else {
+        if (warmBackground) Color(0xFFFFF7E9) else Color(0xFFF8F8F3)
+    }
+    val surface = if (dark) {
+        if (warmBackground) Color(0xFF2D2823) else Color(0xFF1B201D)
+    } else {
+        if (warmBackground) Color(0xFFFFFBF4) else Color.White
+    }
+    MaterialTheme(colorScheme = base.copy(background = background, surface = surface)) {
+        LexiNoteApp(themeMode, warmBackground) { mode, warm ->
+            preferences.edit().putString("themeMode", mode.name).putBoolean("warmBackground", warm).apply()
+            themeMode = mode
+            warmBackground = warm
+        }
+    }
+}
+
+@Composable private fun LexiNoteApp(themeMode: ThemeMode, warmBackground: Boolean, onAppearanceSaved: (ThemeMode, Boolean) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val repo = remember { WordbookRepository(context) }
     val nutstoreSettings = remember { NutstoreSettingsRepository(context) }
@@ -240,6 +278,9 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         )
         Page.SETTINGS -> NutstoreSettingsPage(
             repository = nutstoreSettings,
+            themeMode = themeMode,
+            warmBackground = warmBackground,
+            onAppearanceSaved = onAppearanceSaved,
             cardLeftAligned = cardLeftAligned,
             showEnglishMeanings = showEnglishMeanings,
             onDisplaySettingsSaved = { leftAligned, showEnglish -> displayPreferences.edit().putBoolean("cardLeftAligned", leftAligned).putBoolean("showEnglishMeanings", showEnglish).apply(); cardLeftAligned = leftAligned; showEnglishMeanings = showEnglish },
@@ -273,7 +314,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                 Column(Modifier.padding(20.dp)) { Text("今日待复习", style = MaterialTheme.typography.labelLarge); Text("$due", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold); Text("共 ${entries.size} 个词条") }
             }
             UpdateBanner(updateState, onCheckUpdate, onUpdate)
-            syncMessage.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall) }
+            syncMessage.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             Button(onClick = onReview, Modifier.fillMaxWidth(), enabled = due > 0) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("开始复习") }
             OutlinedButton(onClick = onReviewAll, Modifier.fillMaxWidth(), enabled = entries.isNotEmpty()) { Text("全部复习") }
             OutlinedButton(onClick = onReviewMarked, Modifier.fillMaxWidth(), enabled = marked > 0) { Icon(Icons.Default.Bookmark, null); Spacer(Modifier.width(8.dp)); Text("复习标记单词（$marked）") }
@@ -300,7 +341,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
     LazyColumn(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("百度词典", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        item { Text("输入英文单词，获取音标、词性释义和例句。", color = Color(0xFF6A706C)) }
+        item { Text("输入英文单词，获取音标、词性释义和例句。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { OutlinedTextField(word, { newWord -> word = newWord }, Modifier.fillMaxWidth(), label = { Text("英文单词") }, singleLine = true, enabled = !loading) }
         if (searchHistory.isNotEmpty()) {
             item { Text("历史记录", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
@@ -310,12 +351,12 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             }
         }
         item { Button(onClick = ::query, modifier = Modifier.fillMaxWidth(), enabled = !loading && word.isNotBlank() && config.isConfigured()) { Text(if (loading) "查询中…" else "查词") } }
-        if (!config.isConfigured()) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("请先在设置中填写百度 API Key 和 Secret Key。", color = Color(0xFF8A6A55)); if (showSettingsButton) OutlinedButton(onClick = onSettings) { Text("打开设置") } } }
-        message.takeIf { it.isNotBlank() }?.let { item { Text(it, color = if (loading) Color(0xFF6A706C) else Color(0xFF8A6A55)) } }
+        if (!config.isConfigured()) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("请先在设置中填写百度 API Key 和 Secret Key。", color = MaterialTheme.colorScheme.onSurfaceVariant); if (showSettingsButton) OutlinedButton(onClick = onSettings) { Text("打开设置") } } }
+        message.takeIf { it.isNotBlank() }?.let { item { Text(it, color = if (loading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant) } }
         result?.let { lookup ->
             item { HorizontalDivider() }
             item { Text(lookup.word, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-            lookup.phonetic.takeIf { it.isNotBlank() }?.let { item { Text("/$it/", style = MaterialTheme.typography.titleMedium, color = Color(0xFF6A706C)) } }
+            lookup.phonetic.takeIf { it.isNotBlank() }?.let { item { Text("/$it/", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             item { Text(lookup.meanings.joinToString("\n"), style = MaterialTheme.typography.titleMedium) }
             if (lookup.examples.isNotEmpty()) item { Text("例句\n${lookup.examples.joinToString("\n") { "• $it" }}") }
             item { Button(onClick = { savingResult = lookup }, modifier = Modifier.fillMaxWidth()) { Text("保存到词库") } }
@@ -346,10 +387,10 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
 @Composable private fun BetaUpdateBanner(state: UpdateState?, onCheck: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     when (state) {
         null -> OutlinedButton(onClick = onCheck, modifier = Modifier.fillMaxWidth()) { Text("使用最新测试版") }
-        UpdateState.Checking -> Text("正在检查最新测试版…", color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall)
-        UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("暂无可安装的更新测试版", modifier = Modifier.weight(1f), color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
-        is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查测试版：${state.reason}", modifier = Modifier.weight(1f), color = Color(0xFF8A6A55), style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
-        is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF2D8))) {
+        UpdateState.Checking -> Text("正在检查最新测试版…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("暂无可安装的更新测试版", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
+        is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查测试版：${state.reason}", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
+        is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("发现测试版 ${state.update.version}", fontWeight = FontWeight.Bold)
@@ -363,10 +404,10 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
 
 @Composable private fun UpdateBanner(state: UpdateState, onCheck: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     when (state) {
-        UpdateState.Checking -> Text("正在检查更新…", color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall)
-        UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("当前已是最新版本", modifier = Modifier.weight(1f), color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
-        is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查更新：${state.reason}", modifier = Modifier.weight(1f), color = Color(0xFF8A6A55), style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
-        is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F4ED))) {
+        UpdateState.Checking -> Text("正在检查更新…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("当前已是最新版本", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
+        is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查更新：${state.reason}", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
+        is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("发现新版本 ${state.update.version}", fontWeight = FontWeight.Bold)
@@ -378,10 +419,14 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
+@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, themeMode: ThemeMode, warmBackground: Boolean, onAppearanceSaved: (ThemeMode, Boolean) -> Unit, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     var config by remember { mutableStateOf(repository.load()) }
     var dictionaryConfig by remember { mutableStateOf(dictionaryRepository.load()) }
     var historyLimitText by remember { mutableStateOf(dictionaryConfig.historyLimit.toString()) }
+    var selectedTheme by remember { mutableStateOf(themeMode) }
+    var savedTheme by remember { mutableStateOf(themeMode) }
+    var selectedWarmBackground by remember { mutableStateOf(warmBackground) }
+    var savedWarmBackground by remember { mutableStateOf(warmBackground) }
     var displayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var savedDisplayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var displayEnglishMeanings by remember { mutableStateOf(showEnglishMeanings) }
@@ -390,12 +435,15 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     var savedDictionaryConfig by remember { mutableStateOf(dictionaryConfig) }
     var saveStatus by remember { mutableStateOf("") }
     var showExitDialog by remember { mutableStateOf(false) }
-    val dirty = config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned || displayEnglishMeanings != savedDisplayEnglishMeanings
+    val dirty = selectedTheme != savedTheme || selectedWarmBackground != savedWarmBackground || config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned || displayEnglishMeanings != savedDisplayEnglishMeanings
     fun saveAll(onSaved: () -> Unit = {}) {
         runCatching {
             repository.save(config)
             dictionaryRepository.save(dictionaryConfig)
         }.onSuccess {
+            onAppearanceSaved(selectedTheme, selectedWarmBackground)
+            savedTheme = selectedTheme
+            savedWarmBackground = selectedWarmBackground
             onDisplaySettingsSaved(displayLeftAligned, displayEnglishMeanings)
             savedDisplayEnglishMeanings = displayEnglishMeanings
             savedDisplayLeftAligned = displayLeftAligned
@@ -423,6 +471,10 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     Scaffold(topBar = { BackBar("设置", ::requestExit) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text("主题") }
+            item { Column { listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色").forEach { (mode, label) -> Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode }); Text(label) } } } }
+            item { Text("背景") }
+            item { Row(verticalAlignment = Alignment.CenterVertically) { Row(Modifier.clickable { selectedWarmBackground = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !selectedWarmBackground, onClick = { selectedWarmBackground = false }); Text("默认") }; Spacer(Modifier.width(24.dp)); Row(Modifier.clickable { selectedWarmBackground = true }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedWarmBackground, onClick = { selectedWarmBackground = true }); Text("柔和暖色") } } }
             item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("显示英文释义"); Switch(checked = displayEnglishMeanings, onCheckedChange = { displayEnglishMeanings = it }) } }
             item { Text("单词卡片释义对齐方式") }
             item { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,14 +506,14 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                         .onFailure { saveStatus = it.message ?: "请先填写完整、有效的设置" }
                 }, modifier = Modifier.fillMaxWidth(), enabled = config.isConfigured()) { Text("立即从坚果云同步") }
             }
-            (syncMessage.ifBlank { saveStatus }).takeIf { it.isNotBlank() }?.let { item { Text(it, color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall) } }
+            (syncMessage.ifBlank { saveStatus }).takeIf { it.isNotBlank() }?.let { item { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             item { Text("测试版", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item { Text("测试版包含尚未正式发布的功能，需要由你主动检查并安装。", style = MaterialTheme.typography.bodyMedium) }
             item { BetaUpdateBanner(betaUpdateState, onCheckBeta, onUpdate) }
             item {
                 val channel = if (BuildConfig.VERSION_NAME.contains("-beta")) "测试版" else "正式版"
-                Text("当前版本：${BuildConfig.VERSION_NAME}（$channel）", color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall)
+                Text("当前版本：${BuildConfig.VERSION_NAME}（$channel）", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             item { Button(onClick = { saveAll() }, modifier = Modifier.fillMaxWidth()) { Text("保存设置") } }
         }
@@ -484,7 +536,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                 }
             }
             if (!studyScope.useAllBooks) {
-                if (books.isEmpty()) item { Text("尚无可选择的生词本。", color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall) }
+                if (books.isEmpty()) item { Text("尚无可选择的生词本。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 items(books, key = { it.id }) { book ->
                     val checked = book.id in studyScope.selectedBookIds
                     Row(Modifier.fillMaxWidth().clickable {
@@ -497,7 +549,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                         })
                         Column {
                             Text(book.title)
-                            Text("${book.entries.size} 个词条", style = MaterialTheme.typography.bodySmall, color = Color(0xFF6A706C))
+                            Text("${book.entries.size} 个词条", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -522,7 +574,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
     if (showLookup) {
         ReviewLookupPage(dictionaryConfig, searchHistory, books, onLookup, onSaveToBook, onCreateBook, onDeleteHistory, onBack = { showLookup = false })
-    } else Scaffold(containerColor = Color(0xFFF8F8F3)) { padding ->
+    } else Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp), modifier = Modifier.align(Alignment.CenterStart)) { Text("结束学习") }
@@ -531,13 +583,13 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (!finished) {
                     IconButton(onClick = { showNote = true }, enabled = card != null, modifier = Modifier.align(Alignment.CenterStart)) {
-                        Icon(Icons.Default.MenuBook, contentDescription = if (card?.note.isNullOrBlank()) "添加笔记" else "查看和编辑笔记", tint = if (card?.note.isNullOrBlank()) LocalContentColor.current else Color(0xFF3B8F72))
+                        Icon(Icons.Default.MenuBook, contentDescription = if (card?.note.isNullOrBlank()) "添加笔记" else "查看和编辑笔记", tint = if (card?.note.isNullOrBlank()) LocalContentColor.current else MaterialTheme.colorScheme.primary)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { reviewProgress = reviewProgress.goBack() }, enabled = reviewProgress.canGoBack()) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "上一个单词")
                         }
-                        Text("$completed / $sessionTotal", color = Color(0xFF6B6F68), style = MaterialTheme.typography.labelLarge)
+                        Text("$completed / $sessionTotal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                         IconButton(onClick = { reviewProgress = reviewProgress.goForward(sessionTotal) }, enabled = reviewProgress.canGoForward(sessionTotal)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "下一个单词")
                         }
@@ -555,7 +607,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF3B8F72), trackColor = Color(0xFFE0E7DE))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceVariant)
             Spacer(Modifier.height(24.dp))
             if (card == null || finished) CompletedReview(mode, sessionTotal, onBack)
             else StudyCard(card, mode, reveal, cardLeftAligned, showEnglishMeanings, { reveal = true }) { entry, grade, marked ->
@@ -578,39 +630,39 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f).clickable(enabled = !reveal, onClick = onReveal),
             shape = cardShape,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 5.dp,
             tonalElevation = 1.dp
         ) {
             Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Surface(shape = RoundedCornerShape(50), color = Color(0xFFE6F2E8)) { Text("来自论文生词本", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Color(0xFF297454), style = MaterialTheme.typography.labelMedium) }
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) { Text("来自论文生词本", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium) }
                 Spacer(Modifier.height(28.dp))
                 Text(card.word, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                card.phonetic.takeIf { it.isNotBlank() }?.let { Text(it, modifier = Modifier.padding(top = 10.dp), color = Color(0xFF6A706C), style = MaterialTheme.typography.titleMedium) }
+                card.phonetic.takeIf { it.isNotBlank() }?.let { Text(it, modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium) }
                 Spacer(Modifier.height(26.dp))
                 if (!reveal) {
-                    Text("先想想它的意思", color = Color(0xFF7C827D), style = MaterialTheme.typography.titleMedium)
+                    Text("先想想它的意思", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(16.dp))
-                    Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFFF0F5EF)) { Text("轻触卡片查看释义", modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = Color(0xFF39775C), fontWeight = FontWeight.Medium) }
+                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) { Text("轻触卡片查看释义", modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Medium) }
                 } else {
-                    HorizontalDivider(color = Color(0xFFE9ECE7))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(22.dp))
                     Text(displayMeanings(card.meanings, showEnglishMeanings), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
                     card.sourceSentence?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(24.dp))
-                        Text(it, color = Color(0xFF747974), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
         Spacer(Modifier.height(18.dp))
-        if (!reveal) Button(onClick = onReveal, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B8F72))) { Text("查看释义", fontWeight = FontWeight.Bold) }
+        if (!reveal) Button(onClick = onReveal, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("查看释义", fontWeight = FontWeight.Bold) }
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val markedReview = mode == ReviewMode.MARKED
-            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE09372)), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC75A35))) {
+            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(if (markedReview) "不认识\n保留标记" else "再记一次\n明天复习", textAlign = TextAlign.Center)
             }
-            Button(onClick = { onGrade(card, 2, if (markedReview) false else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B8F72))) {
+            Button(onClick = { onGrade(card, 2, if (markedReview) false else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                 Text(if (markedReview) "认识\n取消标记" else "认识了\n间隔复习", textAlign = TextAlign.Center)
             }
         }
@@ -620,8 +672,8 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
 
 @Composable private fun CompletedReview(mode: ReviewMode, completed: Int, onBack: () -> Unit) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
     Text(if (mode == ReviewMode.MARKED) "标记复习完成" else "本轮复习完成", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-    Text(if (mode == ReviewMode.MARKED) "已完成 $completed 个标记词复习。" else "每一次回忆，都会让知识更牢固。", modifier = Modifier.padding(top = 12.dp), color = Color(0xFF6B706C))
-    Button(onClick = onBack, modifier = Modifier.padding(top = 28.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B8F72))) { Text("返回首页") }
+    Text(if (mode == ReviewMode.MARKED) "已完成 $completed 个标记词复习。" else "每一次回忆，都会让知识更牢固。", modifier = Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = onBack, modifier = Modifier.padding(top = 28.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("返回首页") }
 }
 
 @Composable private fun Library(books: List<StoredWordbook>, onImport: () -> Unit, onCreateBook: (String) -> Result<StoredWordbook>, onRenameBook: (String, String) -> Result<Unit>, onDeleteBook: (String) -> Unit, onBack: () -> Unit, onOpen: (StoredWordbook) -> Unit) {
@@ -632,12 +684,12 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     Scaffold(topBar = { TopAppBar(title = { Text("Zotero 词库（${books.size}）") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { IconButton(onImport) { Icon(Icons.Default.FileOpen, "导入") }; IconButton(onClick = { showCreateBook = true }) { Icon(Icons.Default.Add, "新建词库") } }) }) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item { Text("Zotero", modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            item { Text("坚果云 LexiNote 文件夹中的每个 JSON 都会成为一个独立生词本。", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Color(0xFF6A706C)) }
+            item { Text("坚果云 LexiNote 文件夹中的每个 JSON 都会成为一个独立生词本。", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(books, key = { it.id }) { book ->
                 ListItem(headlineContent = { Text(book.title, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text("${book.entries.size} 个词条") }, trailingContent = { IconButton(onClick = { editingBook = book }) { Icon(Icons.Default.Edit, "编辑词库") } }, modifier = Modifier.clickable { onOpen(book) })
                 HorizontalDivider()
             }
-            message.takeIf { it.isNotBlank() }?.let { item { Text(it, modifier = Modifier.padding(20.dp), color = Color(0xFF6A706C), style = MaterialTheme.typography.bodySmall) } }
+            message.takeIf { it.isNotBlank() }?.let { item { Text(it, modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
         }
     }
     if (showCreateBook) CreateWordbookDialog(
@@ -677,7 +729,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         title = { Text("编辑词库") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("词库名称") }, singleLine = true)
-            Text("仅修改 App 本地名称，不会重命名坚果云 JSON 文件。同步仍使用原远端文件匹配词库。", color = Color(0xFF8A6A55), style = MaterialTheme.typography.bodySmall)
+            Text("仅修改 App 本地名称，不会重命名坚果云 JSON 文件。同步仍使用原远端文件匹配词库。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onDelete) { Text("删除词库", color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { TextButton(onClick = { onRename(title) }, enabled = title.trim().isNotEmpty()) { Text("保存") } },
@@ -704,7 +756,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             LazyColumn { items(visible, key = { it.id }) { entry ->
                 ListItem(headlineContent = { Text(entry.word, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(entry.meanings.firstOrNull() ?: "暂无释义", maxLines = 1, overflow = TextOverflow.Ellipsis) }, trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (entry.note.isNotBlank()) Icon(Icons.Default.MenuBook, contentDescription = "有笔记", tint = Color(0xFF3B8F72))
+                        if (entry.note.isNotBlank()) Icon(Icons.Default.MenuBook, contentDescription = "有笔记", tint = MaterialTheme.colorScheme.primary)
                         if (editing) IconButton(onClick = { deletingEntry = entry }) { Icon(Icons.Default.Delete, "删除词条") }
                     }
                 }, modifier = Modifier.clickable(enabled = !editing) { onOpen(entry) })
