@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, SETTINGS }
 
-private enum class ThemeMode { SYSTEM, LIGHT, DARK }
+private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
 
 @Composable private fun LexiNoteThemeRoot() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -69,7 +69,7 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK }
     var warmBackground by remember { mutableStateOf(preferences.getBoolean("warmBackground", false)) }
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
+        ThemeMode.LIGHT, ThemeMode.EYE_COMFORT -> false
         ThemeMode.DARK -> true
     }
     SideEffect {
@@ -77,14 +77,28 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK }
         val barStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
         (context as? ComponentActivity)?.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
     }
-    val base = if (dark) darkColorScheme(primary = Color(0xFF8DD5C0)) else lightColorScheme(primary = Color(0xFF155E75))
+    val base = when {
+        dark -> darkColorScheme(primary = Color(0xFF8DD5C0))
+        themeMode == ThemeMode.EYE_COMFORT -> lightColorScheme(
+            primary = Color(0xFF3D6751), onPrimary = Color.White,
+            primaryContainer = Color(0xFFD3E8D2), onPrimaryContainer = Color(0xFF173B28),
+            secondary = Color(0xFF536854), secondaryContainer = Color(0xFFDAE7D5),
+            onSecondaryContainer = Color(0xFF263C2A), surfaceVariant = Color(0xFFDEE7D9),
+            onSurfaceVariant = Color(0xFF3F4D40), outline = Color(0xFF707F71)
+        )
+        else -> lightColorScheme(primary = Color(0xFF155E75))
+    }
     val background = if (dark) {
         if (warmBackground) Color(0xFF211D19) else Color(0xFF111412)
+    } else if (themeMode == ThemeMode.EYE_COMFORT) {
+        if (warmBackground) Color(0xFFF2F0DB) else Color(0xFFE9F1E3)
     } else {
         if (warmBackground) Color(0xFFFFF7E9) else Color(0xFFF8F8F3)
     }
     val surface = if (dark) {
         if (warmBackground) Color(0xFF2D2823) else Color(0xFF1B201D)
+    } else if (themeMode == ThemeMode.EYE_COMFORT) {
+        if (warmBackground) Color(0xFFF8F6E9) else Color(0xFFF4F8F0)
     } else {
         if (warmBackground) Color(0xFFFFFBF4) else Color.White
     }
@@ -472,7 +486,7 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK }
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item { Text("主题") }
-            item { Column { listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色").forEach { (mode, label) -> Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode }); Text(label) } } } }
+            item { Column { listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色", ThemeMode.EYE_COMFORT to "护眼").forEach { (mode, label) -> Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode }); Text(label) } } } }
             item { Text("背景") }
             item { Row(verticalAlignment = Alignment.CenterVertically) { Row(Modifier.clickable { selectedWarmBackground = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !selectedWarmBackground, onClick = { selectedWarmBackground = false }); Text("默认") }; Spacer(Modifier.width(24.dp)); Row(Modifier.clickable { selectedWarmBackground = true }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedWarmBackground, onClick = { selectedWarmBackground = true }); Text("柔和暖色") } } }
             item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("显示英文释义"); Switch(checked = displayEnglishMeanings, onCheckedChange = { displayEnglishMeanings = it }) } }
