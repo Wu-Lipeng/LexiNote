@@ -64,6 +64,8 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     val repo = remember { WordbookRepository(context) }
     val nutstoreSettings = remember { NutstoreSettingsRepository(context) }
     val dictionarySettings = remember { BaiduDictionarySettingsRepository(context) }
+    val displayPreferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
+    var cardLeftAligned by remember { mutableStateOf(displayPreferences.getBoolean("cardLeftAligned", false)) }
     val dictionaryHistory = remember { DictionarySearchHistoryRepository(context) }
     val studyScopeRepository = remember { StudyScopeRepository(context) }
     var entries by remember { mutableStateOf(repo.load()) }
@@ -192,6 +194,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         Page.REVIEW -> ReviewPage(
             entries = scopedEntries,
             mode = reviewMode,
+            cardLeftAligned = cardLeftAligned,
             dictionaryConfig = dictionaryConfig,
             searchHistory = searchHistory,
             books = books,
@@ -235,6 +238,8 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         )
         Page.SETTINGS -> NutstoreSettingsPage(
             repository = nutstoreSettings,
+            cardLeftAligned = cardLeftAligned,
+            onDisplaySettingsSaved = { leftAligned -> displayPreferences.edit().putBoolean("cardLeftAligned", leftAligned).apply(); cardLeftAligned = leftAligned },
             dictionaryRepository = dictionarySettings,
             syncMessage = syncMessage,
             betaUpdateState = betaUpdateState,
@@ -370,20 +375,24 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
+@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, cardLeftAligned: Boolean, onDisplaySettingsSaved: (Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     var config by remember { mutableStateOf(repository.load()) }
     var dictionaryConfig by remember { mutableStateOf(dictionaryRepository.load()) }
     var historyLimitText by remember { mutableStateOf(dictionaryConfig.historyLimit.toString()) }
+    var displayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
+    var savedDisplayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var savedConfig by remember { mutableStateOf(config) }
     var savedDictionaryConfig by remember { mutableStateOf(dictionaryConfig) }
     var saveStatus by remember { mutableStateOf("") }
     var showExitDialog by remember { mutableStateOf(false) }
-    val dirty = config != savedConfig || dictionaryConfig != savedDictionaryConfig
+    val dirty = config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned
     fun saveAll(onSaved: () -> Unit = {}) {
         runCatching {
             repository.save(config)
             dictionaryRepository.save(dictionaryConfig)
         }.onSuccess {
+            onDisplaySettingsSaved(displayLeftAligned)
+            savedDisplayLeftAligned = displayLeftAligned
             savedConfig = config
             savedDictionaryConfig = dictionaryConfig
             onDictionaryConfigSaved(dictionaryConfig)
@@ -407,6 +416,14 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     )
     Scaffold(topBar = { BackBar("设置", ::requestExit) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text("单词卡片英文和中文释义对齐方式") }
+            item { Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clickable { displayLeftAligned = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !displayLeftAligned, onClick = { displayLeftAligned = false }); Text("居中") }
+                Spacer(Modifier.width(24.dp))
+                Row(Modifier.clickable { displayLeftAligned = true }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = displayLeftAligned, onClick = { displayLeftAligned = true }); Text("左对齐") }
+            } }
+            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             item { Text("百度文本翻译·词典版", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item { Text("仅在查词时将输入的单词发送给百度。请在百度智能云创建文本翻译应用后填写 API Key 和 Secret Key。", style = MaterialTheme.typography.bodyMedium) }
             item { OutlinedTextField(dictionaryConfig.apiKey, { dictionaryConfig = dictionaryConfig.copy(apiKey = it) }, Modifier.fillMaxWidth(), label = { Text("百度 API Key") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()) }
@@ -482,7 +499,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onNoteChanged: (WordEntry, String) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
+@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, cardLeftAligned: Boolean, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onNoteChanged: (WordEntry, String) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
     var queueIds by remember(mode) { mutableStateOf(ReviewSession.shuffledIds(entries, mode)) }
     var reviewProgress by remember(mode) { mutableStateOf(ReviewProgress()) }
     var showLookup by remember { mutableStateOf(false) }
@@ -534,7 +551,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF3B8F72), trackColor = Color(0xFFE0E7DE))
             Spacer(Modifier.height(24.dp))
             if (card == null || finished) CompletedReview(mode, sessionTotal, onBack)
-            else StudyCard(card, mode, reveal, { reveal = true }) { entry, grade, marked ->
+            else StudyCard(card, mode, reveal, cardLeftAligned, { reveal = true }) { entry, grade, marked ->
                 reviewProgress = reviewProgress.gradeCurrent(sessionTotal)
                 onGrade(entry, grade, marked)
             }
@@ -548,7 +565,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun StudyCard(card: WordEntry, mode: ReviewMode, reveal: Boolean, onReveal: () -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
+@Composable private fun StudyCard(card: WordEntry, mode: ReviewMode, reveal: Boolean, cardLeftAligned: Boolean, onReveal: () -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
     val cardShape = RoundedCornerShape(28.dp)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
@@ -561,7 +578,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Surface(shape = RoundedCornerShape(50), color = Color(0xFFE6F2E8)) { Text("来自论文生词本", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Color(0xFF297454), style = MaterialTheme.typography.labelMedium) }
                 Spacer(Modifier.height(28.dp))
-                Text(card.word, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(card.word, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
                 card.phonetic.takeIf { it.isNotBlank() }?.let { Text(it, modifier = Modifier.padding(top = 10.dp), color = Color(0xFF6A706C), style = MaterialTheme.typography.titleMedium) }
                 Spacer(Modifier.height(26.dp))
                 if (!reveal) {
@@ -571,7 +588,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                 } else {
                     HorizontalDivider(color = Color(0xFFE9ECE7))
                     Spacer(Modifier.height(22.dp))
-                    Text(card.meanings.joinToString("\n"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Text(card.meanings.joinToString("\n"), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
                     card.sourceSentence?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(24.dp))
                         Text(it, color = Color(0xFF747974), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
