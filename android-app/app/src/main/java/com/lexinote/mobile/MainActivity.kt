@@ -62,21 +62,14 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
 
 private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
 
-@Composable private fun LexiNoteThemeRoot() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val preferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
-    var themeMode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("themeMode", "LIGHT") ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT)) }
-    var warmBackground by remember { mutableStateOf(preferences.getBoolean("warmBackground", false)) }
-    val dark = when (themeMode) {
-        ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
-        ThemeMode.LIGHT, ThemeMode.EYE_COMFORT -> false
-        ThemeMode.DARK -> true
-    }
-    SideEffect {
-        val transparent = android.graphics.Color.TRANSPARENT
-        val barStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-        (context as? ComponentActivity)?.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
-    }
+private fun themeIsDark(mode: ThemeMode, systemDark: Boolean) = when (mode) {
+    ThemeMode.SYSTEM -> systemDark
+    ThemeMode.LIGHT, ThemeMode.EYE_COMFORT -> false
+    ThemeMode.DARK -> true
+}
+
+private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDark: Boolean): ColorScheme {
+    val dark = themeIsDark(themeMode, systemDark)
     val base = when {
         dark -> darkColorScheme(primary = Color(0xFF8DD5C0))
         themeMode == ThemeMode.EYE_COMFORT -> lightColorScheme(
@@ -102,7 +95,23 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
     } else {
         if (warmBackground) Color(0xFFFFFBF4) else Color.White
     }
-    MaterialTheme(colorScheme = base.copy(background = background, surface = surface)) {
+    return base.copy(background = background, surface = surface)
+}
+
+@Composable private fun LexiNoteThemeRoot() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
+    var themeMode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("themeMode", "LIGHT") ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT)) }
+    var warmBackground by remember { mutableStateOf(preferences.getBoolean("warmBackground", false)) }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = themeIsDark(themeMode, systemDark)
+    SideEffect {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val barStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+        (context as? ComponentActivity)?.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+    }
+    val colors = themeColors(themeMode, warmBackground, systemDark)
+    MaterialTheme(colorScheme = colors) {
         LexiNoteApp(themeMode, warmBackground) { mode, warm ->
             preferences.edit().putString("themeMode", mode.name).putBoolean("warmBackground", warm).apply()
             themeMode = mode
@@ -433,6 +442,23 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
     }
 }
 
+@Composable private fun ThemePreview(mode: ThemeMode, warmBackground: Boolean, modifier: Modifier = Modifier) {
+    val colors = themeColors(mode, warmBackground, androidx.compose.foundation.isSystemInDarkTheme())
+    Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxSize().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("主题预览", color = colors.onBackground, style = MaterialTheme.typography.labelMedium)
+            Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = colors.surface) {
+                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text("example", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text("示例释义", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+            Surface(shape = RoundedCornerShape(50), color = colors.primary) {
+                Text("认识了", modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+    }
+}
 @Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, themeMode: ThemeMode, warmBackground: Boolean, onAppearanceSaved: (ThemeMode, Boolean) -> Unit, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     var config by remember { mutableStateOf(repository.load()) }
     var dictionaryConfig by remember { mutableStateOf(dictionaryRepository.load()) }
@@ -486,7 +512,19 @@ private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item { Text("主题") }
-            item { Column { listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色", ThemeMode.EYE_COMFORT to "护眼").forEach { (mode, label) -> Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode }); Text(label) } } } }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色", ThemeMode.EYE_COMFORT to "护眼").forEach { (mode, label) ->
+                            Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode })
+                                Text(label, maxLines = 1)
+                            }
+                        }
+                    }
+                    ThemePreview(selectedTheme, selectedWarmBackground, Modifier.weight(1f).height(192.dp))
+                }
+            }
             item { Text("背景") }
             item { Row(verticalAlignment = Alignment.CenterVertically) { Row(Modifier.clickable { selectedWarmBackground = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !selectedWarmBackground, onClick = { selectedWarmBackground = false }); Text("默认") }; Spacer(Modifier.width(24.dp)); Row(Modifier.clickable { selectedWarmBackground = true }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedWarmBackground, onClick = { selectedWarmBackground = true }); Text("柔和暖色") } } }
             item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("显示英文释义"); Switch(checked = displayEnglishMeanings, onCheckedChange = { displayEnglishMeanings = it }) } }
