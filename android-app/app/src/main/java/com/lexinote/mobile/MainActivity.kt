@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,17 +65,21 @@ class MainActivity : ComponentActivity() {
 
 private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, SETTINGS }
 
-private enum class ThemeMode { SYSTEM, LIGHT, DARK, EYE_COMFORT }
+private enum class ThemeMode { SYSTEM, LIGHT, WARM, DARK, EYE_COMFORT, STARRY, SUNSET, OCEAN }
+private val LocalThemeMode = staticCompositionLocalOf { ThemeMode.LIGHT }
 
 private fun themeIsDark(mode: ThemeMode, systemDark: Boolean) = when (mode) {
     ThemeMode.SYSTEM -> systemDark
-    ThemeMode.LIGHT, ThemeMode.EYE_COMFORT -> false
-    ThemeMode.DARK -> true
+    ThemeMode.LIGHT, ThemeMode.WARM, ThemeMode.EYE_COMFORT, ThemeMode.SUNSET, ThemeMode.OCEAN -> false
+    ThemeMode.DARK, ThemeMode.STARRY -> true
 }
 
 private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDark: Boolean): ColorScheme {
     val dark = themeIsDark(themeMode, systemDark)
     val base = when {
+        themeMode == ThemeMode.STARRY -> darkColorScheme(primary = Color(0xFF70C7FA), onPrimary = Color(0xFF002C49), primaryContainer = Color(0xFF124466), onPrimaryContainer = Color(0xFFD5F1FF), secondary = Color(0xFFB8D4E4), onSecondary = Color(0xFF173543), secondaryContainer = Color(0xFF274859), onSecondaryContainer = Color(0xFFD7F0FF), tertiary = Color(0xFFFFD07A), error = Color(0xFFFFB4A8), onBackground = Color(0xFFEEFAFF), onSurface = Color(0xFFEEFAFF), surfaceVariant = Color(0xFF24435A), onSurfaceVariant = Color(0xFFBBD6E5), outline = Color(0xFFB8D4E4), outlineVariant = Color(0xFF7AB8D4), surfaceTint = Color.Transparent)
+        themeMode == ThemeMode.SUNSET -> lightColorScheme(primary = Color(0xFF9B4D25), onPrimary = Color.White, primaryContainer = Color(0xFFFFE0AF), onPrimaryContainer = Color(0xFF602D10), secondary = Color(0xFF76574A), onSecondary = Color.White, secondaryContainer = Color(0xFFFFDCC5), onSecondaryContainer = Color(0xFF3A241A), onBackground = Color(0xFF3A241A), onSurface = Color(0xFF3A241A), surfaceVariant = Color(0xFFD9B19A), onSurfaceVariant = Color(0xFF76574A), outline = Color(0xFF76574A), outlineVariant = Color(0xFFD7B19B), surfaceTint = Color(0xFF9B4D25))
+        themeMode == ThemeMode.OCEAN -> lightColorScheme(primary = Color(0xFF006681), onPrimary = Color.White, primaryContainer = Color(0xFFC6EFF6), onPrimaryContainer = Color(0xFF003945), secondary = Color(0xFF46636A), onSecondary = Color.White, secondaryContainer = Color(0xFFCDE7EC), onSecondaryContainer = Color(0xFF20363A), onBackground = Color(0xFF172D32), onSurface = Color(0xFF172D32), surfaceVariant = Color(0xFFD2E9EC), onSurfaceVariant = Color(0xFF46636A), outline = Color(0xFF46636A), outlineVariant = Color(0xFFAFCDD1), surfaceTint = Color(0xFF006681))
         dark -> darkColorScheme(primary = Color(0xFF8DD5C0), onPrimary = Color(0xFF00382B), primaryContainer = Color(0xFF235342), onPrimaryContainer = Color(0xFFA9F2D8), secondary = Color(0xFFB6CCBE), onSecondary = Color(0xFF21362B), secondaryContainer = Color(0xFF374D40), onSecondaryContainer = Color(0xFFD2E9D9), tertiary = Color(0xFFFFD07A), onTertiary = Color(0xFF452B00), error = Color(0xFFFFB4A8), onError = Color(0xFF690C0C), errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFFFDAD4), onBackground = Color(0xFFE1E4DF), onSurface = Color(0xFFE1E4DF), surfaceVariant = Color(0xFF404A43), onSurfaceVariant = Color(0xFFC0CAC1), outline = Color(0xFF8A958B), outlineVariant = Color(0xFF404A43), surfaceTint = Color(0xFF8DD5C0))
         themeMode == ThemeMode.EYE_COMFORT -> lightColorScheme(
             primary = Color(0xFF3D6751), onPrimary = Color.White, onBackground = Color(0xFF192A1D), onSurface = Color(0xFF192A1D),
@@ -81,14 +90,14 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         )
         else -> lightColorScheme(primary = Color(0xFF155E75), onPrimary = Color.White, primaryContainer = Color(0xFFBCEAF7), onPrimaryContainer = Color(0xFF003642), secondary = Color(0xFF4B6267), onSecondary = Color.White, secondaryContainer = Color(0xFFCDE7EC), onSecondaryContainer = Color(0xFF20363A), tertiary = Color(0xFF805600), onTertiary = Color.White, error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B), onBackground = Color(0xFF191D1D), onSurface = Color(0xFF191D1D), surfaceVariant = Color(0xFFDBE4E4), onSurfaceVariant = Color(0xFF3F4949), outline = Color(0xFF6F7979), outlineVariant = Color(0xFFBEC9C8), surfaceTint = Color(0xFF155E75))
     }
-    val background = if (dark) {
+    val background = if (themeMode == ThemeMode.STARRY) Color(0xFF05070B) else if (themeMode == ThemeMode.SUNSET) Color(0xFFF5BE86) else if (themeMode == ThemeMode.OCEAN) Color(0xFFEAF7F9) else if (dark) {
         if (warmBackground) Color(0xFF211D19) else Color(0xFF111412)
     } else if (themeMode == ThemeMode.EYE_COMFORT) {
         if (warmBackground) Color(0xFFF2F0DB) else Color(0xFFE9F1E3)
     } else {
         if (warmBackground) Color(0xFFFFF7E9) else Color(0xFFF8F8F3)
     }
-    val surface = if (dark) {
+    val surface = if (themeMode == ThemeMode.STARRY) Color(0xFF0D283F) else if (themeMode == ThemeMode.SUNSET) Color(0xFFFFF7EB) else if (themeMode == ThemeMode.OCEAN) Color(0xFFF8FDFE) else if (dark) {
         if (warmBackground) Color(0xFF2D2823) else Color(0xFF1B201D)
     } else if (themeMode == ThemeMode.EYE_COMFORT) {
         if (warmBackground) Color(0xFFF8F6E9) else Color(0xFFF4F8F0)
@@ -103,11 +112,21 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     )
 }
 
+@Composable private fun ThemeBackdrop(mode: ThemeMode, modifier: Modifier = Modifier) {
+    when (mode) {
+        ThemeMode.STARRY -> Box(modifier) {
+            Image(painterResource(R.drawable.starry_background), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color(0x44020815)))
+        }
+        ThemeMode.SUNSET -> Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF4E607B), Color(0xFF9E6D69), Color(0xFFF2A567), Color(0xFF8D4D39)))))
+        else -> Box(modifier.background(MaterialTheme.colorScheme.background))
+    }
+}
 @Composable private fun LexiNoteThemeRoot() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
-    var themeMode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("themeMode", "LIGHT") ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT)) }
-    var warmBackground by remember { mutableStateOf(preferences.getBoolean("warmBackground", false)) }
+    var themeMode by remember { mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("themeMode", "LIGHT") ?: "LIGHT") }.getOrDefault(ThemeMode.LIGHT).let { if (it == ThemeMode.LIGHT && preferences.getBoolean("warmBackground", false)) ThemeMode.WARM else it }) }
+    val warmBackground = themeMode == ThemeMode.WARM
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val dark = themeIsDark(themeMode, systemDark)
     SideEffect {
@@ -117,11 +136,13 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     }
     val colors = themeColors(themeMode, warmBackground, systemDark)
     MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalThemeMode provides themeMode) { Box(Modifier.fillMaxSize()) {
+        ThemeBackdrop(themeMode, Modifier.matchParentSize())
         LexiNoteApp(themeMode, warmBackground) { mode, warm ->
             preferences.edit().putString("themeMode", mode.name).putBoolean("warmBackground", warm).apply()
             themeMode = mode
-            warmBackground = warm
         }
+        } }
     }
 }
 
@@ -451,10 +472,12 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     val colors = themeColors(mode, warmBackground, androidx.compose.foundation.isSystemInDarkTheme())
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+            Box {
+            ThemeBackdrop(mode, Modifier.matchParentSize())
             Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("今日复习", modifier = Modifier.fillMaxWidth(), color = colors.onBackground, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                Text("今日复习", modifier = Modifier.fillMaxWidth(), color = if (mode == ThemeMode.SUNSET) Color(0xFFFFF8E8) else colors.onBackground, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
                 LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth().height(3.dp), color = colors.primary, trackColor = colors.surfaceVariant)
-                Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = colors.surface, shadowElevation = 2.dp, tonalElevation = 1.dp) {
+                Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = if (mode == ThemeMode.STARRY) Color(0x94041428) else colors.surface, contentColor = colors.onSurface, shadowElevation = 2.dp, tonalElevation = 1.dp) {
                     Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Surface(shape = RoundedCornerShape(50), color = colors.primaryContainer) {
                             Text("来自论文生词本", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -467,13 +490,14 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.error)) {
-                        Text("再记一次", modifier = Modifier.padding(vertical = 4.dp), color = colors.error, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                    Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.secondary)) {
+                        Text("再记一次", modifier = Modifier.padding(vertical = 4.dp), color = colors.secondary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
                     }
                     Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), color = colors.primary) {
                         Text("认识了", modifier = Modifier.padding(vertical = 4.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
                     }
                 }
+            }
             }
         }
     }
@@ -484,8 +508,8 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     var historyLimitText by remember { mutableStateOf(dictionaryConfig.historyLimit.toString()) }
     var selectedTheme by remember { mutableStateOf(themeMode) }
     var savedTheme by remember { mutableStateOf(themeMode) }
-    var selectedWarmBackground by remember { mutableStateOf(warmBackground) }
-    var savedWarmBackground by remember { mutableStateOf(warmBackground) }
+    val selectedWarmBackground = selectedTheme == ThemeMode.WARM
+
     var displayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var savedDisplayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var displayEnglishMeanings by remember { mutableStateOf(showEnglishMeanings) }
@@ -494,7 +518,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     var savedDictionaryConfig by remember { mutableStateOf(dictionaryConfig) }
     var saveStatus by remember { mutableStateOf("") }
     var showExitDialog by remember { mutableStateOf(false) }
-    val dirty = selectedTheme != savedTheme || selectedWarmBackground != savedWarmBackground || config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned || displayEnglishMeanings != savedDisplayEnglishMeanings
+    val dirty = selectedTheme != savedTheme || config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned || displayEnglishMeanings != savedDisplayEnglishMeanings
     fun saveAll(onSaved: () -> Unit = {}) {
         runCatching {
             repository.save(config)
@@ -502,7 +526,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         }.onSuccess {
             onAppearanceSaved(selectedTheme, selectedWarmBackground)
             savedTheme = selectedTheme
-            savedWarmBackground = selectedWarmBackground
+
             onDisplaySettingsSaved(displayLeftAligned, displayEnglishMeanings)
             savedDisplayEnglishMeanings = displayEnglishMeanings
             savedDisplayLeftAligned = displayLeftAligned
@@ -534,7 +558,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色", ThemeMode.EYE_COMFORT to "护眼").forEach { (mode, label) ->
+                        listOf(ThemeMode.SYSTEM to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.WARM to "柔和暖色", ThemeMode.DARK to "深色", ThemeMode.EYE_COMFORT to "护眼", ThemeMode.STARRY to "星空", ThemeMode.SUNSET to "晚霞", ThemeMode.OCEAN to "海洋").forEach { (mode, label) ->
                             Row(Modifier.fillMaxWidth().clickable { selectedTheme = mode }, verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(selected = selectedTheme == mode, onClick = { selectedTheme = mode })
                                 Text(label, maxLines = 1)
@@ -544,8 +568,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
                     ThemePreview(selectedTheme, selectedWarmBackground, Modifier.weight(1f).height(192.dp))
                 }
             }
-            item { Text("背景") }
-            item { Row(verticalAlignment = Alignment.CenterVertically) { Row(Modifier.clickable { selectedWarmBackground = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !selectedWarmBackground, onClick = { selectedWarmBackground = false }); Text("默认") }; Spacer(Modifier.width(24.dp)); Row(Modifier.clickable { selectedWarmBackground = true }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = selectedWarmBackground, onClick = { selectedWarmBackground = true }); Text("柔和暖色") } } }
+
             item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("显示英文释义"); Switch(checked = displayEnglishMeanings, onCheckedChange = { displayEnglishMeanings = it }) } }
             item { Text("单词卡片释义对齐方式") }
             item { Row(verticalAlignment = Alignment.CenterVertically) {
@@ -645,10 +668,10 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     }
     if (showLookup) {
         ReviewLookupPage(dictionaryConfig, searchHistory, books, onLookup, onSaveToBook, onCreateBook, onDeleteHistory, onBack = { showLookup = false })
-    } else Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    } else Scaffold(containerColor = if (LocalThemeMode.current == ThemeMode.STARRY || LocalThemeMode.current == ThemeMode.SUNSET) Color.Transparent else MaterialTheme.colorScheme.background, contentColor = if (LocalThemeMode.current == ThemeMode.SUNSET) Color(0xFFFFF8E8) else MaterialTheme.colorScheme.onBackground) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 14.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp), modifier = Modifier.align(Alignment.CenterStart)) { Text("结束学习") }
+                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp), modifier = Modifier.align(Alignment.CenterStart), colors = ButtonDefaults.textButtonColors(contentColor = if (LocalThemeMode.current == ThemeMode.SUNSET) Color(0xFFFFF4DF) else MaterialTheme.colorScheme.primary)) { Text("结束学习") }
                 Text(if (finished) "本轮完成" else mode.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -660,7 +683,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
                         IconButton(onClick = { reviewProgress = reviewProgress.goBack() }, enabled = reviewProgress.canGoBack()) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "上一个单词")
                         }
-                        Text("$completed / $sessionTotal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                        Text("$completed / $sessionTotal", color = if (LocalThemeMode.current == ThemeMode.SUNSET) Color(0xFFFFEFDA) else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                         IconButton(onClick = { reviewProgress = reviewProgress.goForward(sessionTotal) }, enabled = reviewProgress.canGoForward(sessionTotal)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "下一个单词")
                         }
@@ -730,7 +753,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         if (!reveal) Button(onClick = onReveal, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("查看释义", fontWeight = FontWeight.Bold) }
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val markedReview = mode == ReviewMode.MARKED
-            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
                 Text(if (markedReview) "不认识\n保留标记" else "再记一次\n明天复习", textAlign = TextAlign.Center)
             }
             Button(onClick = { onGrade(card, 2, if (markedReview) false else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
