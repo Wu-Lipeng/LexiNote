@@ -71,15 +71,15 @@ private fun themeIsDark(mode: ThemeMode, systemDark: Boolean) = when (mode) {
 private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDark: Boolean): ColorScheme {
     val dark = themeIsDark(themeMode, systemDark)
     val base = when {
-        dark -> darkColorScheme(primary = Color(0xFF8DD5C0))
+        dark -> darkColorScheme(primary = Color(0xFF8DD5C0), onPrimary = Color(0xFF00382B), primaryContainer = Color(0xFF235342), onPrimaryContainer = Color(0xFFA9F2D8), secondary = Color(0xFFB6CCBE), onSecondary = Color(0xFF21362B), secondaryContainer = Color(0xFF374D40), onSecondaryContainer = Color(0xFFD2E9D9), tertiary = Color(0xFFFFD07A), onTertiary = Color(0xFF452B00), error = Color(0xFFFFB4A8), onError = Color(0xFF690C0C), errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFFFDAD4), onBackground = Color(0xFFE1E4DF), onSurface = Color(0xFFE1E4DF), surfaceVariant = Color(0xFF404A43), onSurfaceVariant = Color(0xFFC0CAC1), outline = Color(0xFF8A958B), outlineVariant = Color(0xFF404A43), surfaceTint = Color(0xFF8DD5C0))
         themeMode == ThemeMode.EYE_COMFORT -> lightColorScheme(
-            primary = Color(0xFF3D6751), onPrimary = Color.White,
+            primary = Color(0xFF3D6751), onPrimary = Color.White, onBackground = Color(0xFF192A1D), onSurface = Color(0xFF192A1D),
             primaryContainer = Color(0xFFD3E8D2), onPrimaryContainer = Color(0xFF173B28),
-            secondary = Color(0xFF536854), secondaryContainer = Color(0xFFDAE7D5),
+            secondary = Color(0xFF536854), onSecondary = Color.White, secondaryContainer = Color(0xFFDAE7D5),
             onSecondaryContainer = Color(0xFF263C2A), surfaceVariant = Color(0xFFDEE7D9),
-            onSurfaceVariant = Color(0xFF3F4D40), outline = Color(0xFF707F71)
+            onSurfaceVariant = Color(0xFF3F4D40), outline = Color(0xFF707F71), outlineVariant = Color(0xFFBFCBBB), tertiary = Color(0xFF795900), onTertiary = Color.White, error = Color(0xFF9A4033), onError = Color.White, errorContainer = Color(0xFFFFDAD3), onErrorContainer = Color(0xFF3F0904), surfaceTint = Color(0xFF3D6751)
         )
-        else -> lightColorScheme(primary = Color(0xFF155E75))
+        else -> lightColorScheme(primary = Color(0xFF155E75), onPrimary = Color.White, primaryContainer = Color(0xFFBCEAF7), onPrimaryContainer = Color(0xFF003642), secondary = Color(0xFF4B6267), onSecondary = Color.White, secondaryContainer = Color(0xFFCDE7EC), onSecondaryContainer = Color(0xFF20363A), tertiary = Color(0xFF805600), onTertiary = Color.White, error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B), onBackground = Color(0xFF191D1D), onSurface = Color(0xFF191D1D), surfaceVariant = Color(0xFFDBE4E4), onSurfaceVariant = Color(0xFF3F4949), outline = Color(0xFF6F7979), outlineVariant = Color(0xFFBEC9C8), surfaceTint = Color(0xFF155E75))
     }
     val background = if (dark) {
         if (warmBackground) Color(0xFF211D19) else Color(0xFF111412)
@@ -95,7 +95,12 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     } else {
         if (warmBackground) Color(0xFFFFFBF4) else Color.White
     }
-    return base.copy(background = background, surface = surface)
+    return base.copy(
+        background = background, surface = surface,
+        surfaceContainerLowest = surface, surfaceContainerLow = surface,
+        surfaceContainer = surface, surfaceContainerHigh = base.surfaceVariant,
+        surfaceContainerHighest = base.surfaceVariant
+    )
 }
 
 @Composable private fun LexiNoteThemeRoot() {
@@ -444,17 +449,31 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
 
 @Composable private fun ThemePreview(mode: ThemeMode, warmBackground: Boolean, modifier: Modifier = Modifier) {
     val colors = themeColors(mode, warmBackground, androidx.compose.foundation.isSystemInDarkTheme())
-    Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.fillMaxSize().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("主题预览", color = colors.onBackground, style = MaterialTheme.typography.labelMedium)
-            Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = colors.surface) {
-                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("example", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    Text("示例释义", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    MaterialTheme(colorScheme = colors) {
+        Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("今日复习", modifier = Modifier.fillMaxWidth(), color = colors.onBackground, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth().height(3.dp), color = colors.primary, trackColor = colors.surfaceVariant)
+                Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = colors.surface, shadowElevation = 2.dp, tonalElevation = 1.dp) {
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Surface(shape = RoundedCornerShape(50), color = colors.primaryContainer) {
+                            Text("来自论文生词本", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("example", color = colors.onSurface, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("/ɪɡˈzɑːmpəl/", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
+                        Text("n. 例子；示例", color = colors.onSurface, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
+                    }
                 }
-            }
-            Surface(shape = RoundedCornerShape(50), color = colors.primary) {
-                Text("认识了", modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), color = colors.background, border = androidx.compose.foundation.BorderStroke(1.dp, colors.error)) {
+                        Text("再记一次", modifier = Modifier.padding(vertical = 4.dp), color = colors.error, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                    Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), color = colors.primary) {
+                        Text("认识了", modifier = Modifier.padding(vertical = 4.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -651,7 +670,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
                         Icon(
                             imageVector = if (card?.marked == true) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                             contentDescription = if (card?.marked == true) "取消标记" else "标记单词",
-                            tint = if (card?.marked == true) Color(0xFFE0A12D) else LocalContentColor.current
+                            tint = if (card?.marked == true) MaterialTheme.colorScheme.tertiary else LocalContentColor.current
                         )
                     }
                     IconButton(onClick = { showLookup = true }) { Icon(Icons.Default.Search, "查词") }
