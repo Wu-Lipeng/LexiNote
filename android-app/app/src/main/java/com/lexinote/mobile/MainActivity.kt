@@ -417,7 +417,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     Scaffold(topBar = { BackBar("设置", ::requestExit) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            item { Text("单词卡片英文和中文释义对齐方式") }
+            item { Text("单词卡片释义对齐方式") }
             item { Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.clickable { displayLeftAligned = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !displayLeftAligned, onClick = { displayLeftAligned = false }); Text("居中") }
                 Spacer(Modifier.width(24.dp))
@@ -578,7 +578,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Surface(shape = RoundedCornerShape(50), color = Color(0xFFE6F2E8)) { Text("来自论文生词本", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Color(0xFF297454), style = MaterialTheme.typography.labelMedium) }
                 Spacer(Modifier.height(28.dp))
-                Text(card.word, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
+                Text(card.word, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 card.phonetic.takeIf { it.isNotBlank() }?.let { Text(it, modifier = Modifier.padding(top = 10.dp), color = Color(0xFF6A706C), style = MaterialTheme.typography.titleMedium) }
                 Spacer(Modifier.height(26.dp))
                 if (!reveal) {
