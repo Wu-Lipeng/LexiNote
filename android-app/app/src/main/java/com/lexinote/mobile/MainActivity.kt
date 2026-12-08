@@ -66,6 +66,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     val dictionarySettings = remember { BaiduDictionarySettingsRepository(context) }
     val displayPreferences = remember { context.getSharedPreferences("lexinote_display", android.content.Context.MODE_PRIVATE) }
     var cardLeftAligned by remember { mutableStateOf(displayPreferences.getBoolean("cardLeftAligned", false)) }
+    var showEnglishMeanings by remember { mutableStateOf(displayPreferences.getBoolean("showEnglishMeanings", true)) }
     val dictionaryHistory = remember { DictionarySearchHistoryRepository(context) }
     val studyScopeRepository = remember { StudyScopeRepository(context) }
     var entries by remember { mutableStateOf(repo.load()) }
@@ -195,6 +196,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             entries = scopedEntries,
             mode = reviewMode,
             cardLeftAligned = cardLeftAligned,
+            showEnglishMeanings = showEnglishMeanings,
             dictionaryConfig = dictionaryConfig,
             searchHistory = searchHistory,
             books = books,
@@ -239,7 +241,8 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
         Page.SETTINGS -> NutstoreSettingsPage(
             repository = nutstoreSettings,
             cardLeftAligned = cardLeftAligned,
-            onDisplaySettingsSaved = { leftAligned -> displayPreferences.edit().putBoolean("cardLeftAligned", leftAligned).apply(); cardLeftAligned = leftAligned },
+            showEnglishMeanings = showEnglishMeanings,
+            onDisplaySettingsSaved = { leftAligned, showEnglish -> displayPreferences.edit().putBoolean("cardLeftAligned", leftAligned).putBoolean("showEnglishMeanings", showEnglish).apply(); cardLeftAligned = leftAligned; showEnglishMeanings = showEnglish },
             dictionaryRepository = dictionarySettings,
             syncMessage = syncMessage,
             betaUpdateState = betaUpdateState,
@@ -375,23 +378,26 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, cardLeftAligned: Boolean, onDisplaySettingsSaved: (Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
+@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     var config by remember { mutableStateOf(repository.load()) }
     var dictionaryConfig by remember { mutableStateOf(dictionaryRepository.load()) }
     var historyLimitText by remember { mutableStateOf(dictionaryConfig.historyLimit.toString()) }
     var displayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
     var savedDisplayLeftAligned by remember { mutableStateOf(cardLeftAligned) }
+    var displayEnglishMeanings by remember { mutableStateOf(showEnglishMeanings) }
+    var savedDisplayEnglishMeanings by remember { mutableStateOf(showEnglishMeanings) }
     var savedConfig by remember { mutableStateOf(config) }
     var savedDictionaryConfig by remember { mutableStateOf(dictionaryConfig) }
     var saveStatus by remember { mutableStateOf("") }
     var showExitDialog by remember { mutableStateOf(false) }
-    val dirty = config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned
+    val dirty = config != savedConfig || dictionaryConfig != savedDictionaryConfig || displayLeftAligned != savedDisplayLeftAligned || displayEnglishMeanings != savedDisplayEnglishMeanings
     fun saveAll(onSaved: () -> Unit = {}) {
         runCatching {
             repository.save(config)
             dictionaryRepository.save(dictionaryConfig)
         }.onSuccess {
-            onDisplaySettingsSaved(displayLeftAligned)
+            onDisplaySettingsSaved(displayLeftAligned, displayEnglishMeanings)
+            savedDisplayEnglishMeanings = displayEnglishMeanings
             savedDisplayLeftAligned = displayLeftAligned
             savedConfig = config
             savedDictionaryConfig = dictionaryConfig
@@ -417,6 +423,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     Scaffold(topBar = { BackBar("设置", ::requestExit) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("显示设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("显示英文释义"); Switch(checked = displayEnglishMeanings, onCheckedChange = { displayEnglishMeanings = it }) } }
             item { Text("单词卡片释义对齐方式") }
             item { Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.clickable { displayLeftAligned = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = !displayLeftAligned, onClick = { displayLeftAligned = false }); Text("居中") }
@@ -499,7 +506,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, cardLeftAligned: Boolean, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onNoteChanged: (WordEntry, String) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
+@Composable private fun ReviewPage(entries: List<WordEntry>, mode: ReviewMode, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, dictionaryConfig: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onBack: () -> Unit, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onMarkedChanged: (WordEntry, Boolean) -> Unit, onNoteChanged: (WordEntry, String) -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
     var queueIds by remember(mode) { mutableStateOf(ReviewSession.shuffledIds(entries, mode)) }
     var reviewProgress by remember(mode) { mutableStateOf(ReviewProgress()) }
     var showLookup by remember { mutableStateOf(false) }
@@ -551,7 +558,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF3B8F72), trackColor = Color(0xFFE0E7DE))
             Spacer(Modifier.height(24.dp))
             if (card == null || finished) CompletedReview(mode, sessionTotal, onBack)
-            else StudyCard(card, mode, reveal, cardLeftAligned, { reveal = true }) { entry, grade, marked ->
+            else StudyCard(card, mode, reveal, cardLeftAligned, showEnglishMeanings, { reveal = true }) { entry, grade, marked ->
                 reviewProgress = reviewProgress.gradeCurrent(sessionTotal)
                 onGrade(entry, grade, marked)
             }
@@ -565,7 +572,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
     }
 }
 
-@Composable private fun StudyCard(card: WordEntry, mode: ReviewMode, reveal: Boolean, cardLeftAligned: Boolean, onReveal: () -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
+@Composable private fun StudyCard(card: WordEntry, mode: ReviewMode, reveal: Boolean, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onReveal: () -> Unit, onGrade: (WordEntry, Int, Boolean?) -> Unit) {
     val cardShape = RoundedCornerShape(28.dp)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
@@ -588,7 +595,7 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
                 } else {
                     HorizontalDivider(color = Color(0xFFE9ECE7))
                     Spacer(Modifier.height(22.dp))
-                    Text(card.meanings.joinToString("\n"), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
+                    Text(displayMeanings(card.meanings, showEnglishMeanings), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = if (cardLeftAligned) TextAlign.Start else TextAlign.Center)
                     card.sourceSentence?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(24.dp))
                         Text(it, color = Color(0xFF747974), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
