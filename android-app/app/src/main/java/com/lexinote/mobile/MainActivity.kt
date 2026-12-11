@@ -617,7 +617,6 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
             (syncMessage.ifBlank { saveStatus }).takeIf { it.isNotBlank() }?.let { item { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             item { Text("测试版", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            item { Text("启动时自动检查测试版，安装需由你确认。", style = MaterialTheme.typography.bodyMedium) }
             item { BetaUpdateBanner(betaUpdateState, onCheckBeta, onUpdate) }
             item {
                 val channel = if (BuildConfig.VERSION_NAME.contains("-beta")) "测试版" else "正式版"
