@@ -471,12 +471,18 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("当前已是最新版本", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
         is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查更新：${state.reason}", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
         is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("发现新版本 ${state.update.version}", fontWeight = FontWeight.Bold)
-                    Text("下载完成后将打开系统安装器", style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("发现新版本 ${state.update.version}", fontWeight = FontWeight.Bold)
+                        Text("下载完成后将打开系统安装器", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(onClick = { onUpdate(state.update) }) { Text("下载更新") }
                 }
-                Button(onClick = { onUpdate(state.update) }) { Text("下载更新") }
+                if (state.update.releaseNotes.isNotBlank()) {
+                    Text("更新内容", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                    Text(state.update.releaseNotes, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
