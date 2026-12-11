@@ -117,7 +117,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
 @Composable private fun ThemeBackdrop(mode: ThemeMode, modifier: Modifier = Modifier) {
     when (mode) {
         ThemeMode.STARRY -> Box(modifier) {
-            Image(painterResource(R.drawable.starry_background_hd), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(painterResource(R.drawable.starry_background_refined), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Color(0x44020815)))
         }
         ThemeMode.SUNSET -> Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF4E607B), Color(0xFF9E6D69), Color(0xFFF2A567), Color(0xFF8D4D39)))))
