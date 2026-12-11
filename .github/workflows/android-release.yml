@@ -87,9 +87,8 @@ jobs:
             MANIFEST_FILE="android-update.json"
             MANIFEST_TITLE="LexiNote Android update manifest"
           fi
-          cat > "$MANIFEST_FILE" <<EOF
-          {"version":"${VERSION}","apkUrl":"https://github.com/${REPOSITORY}/releases/download/${TAG}/lexinote-${VERSION}.apk"}
-          EOF
+          RELEASE_NOTES="$(gh release view "$TAG" --json body --jq .body)"
+          jq -n --arg version "$VERSION" --arg apkUrl "https://github.com/${REPOSITORY}/releases/download/${TAG}/lexinote-${VERSION}.apk" --arg releaseNotes "$RELEASE_NOTES" '{version: $version, apkUrl: $apkUrl, releaseNotes: $releaseNotes}' > "$MANIFEST_FILE"
           if gh release view "$MANIFEST_TAG" >/dev/null 2>&1; then
             gh release upload "$MANIFEST_TAG" "$MANIFEST_FILE" --clobber
           else

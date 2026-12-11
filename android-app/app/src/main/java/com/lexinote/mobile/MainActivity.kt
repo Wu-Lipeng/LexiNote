@@ -166,7 +166,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     var selected by remember { mutableStateOf<WordEntry?>(null) }
     var selectedBook by remember { mutableStateOf<StoredWordbook?>(null) }
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Checking) }
-    var betaUpdateState by remember { mutableStateOf<UpdateState?>(null) }
+    var betaUpdateState by remember { mutableStateOf<UpdateState>(UpdateState.Checking) }
     var syncMessage by remember { mutableStateOf("") }
     var dictionaryConfig by remember { mutableStateOf(dictionarySettings.load()) }
     var searchHistory by remember { mutableStateOf(dictionaryHistory.load(dictionaryConfig.historyLimit)) }
@@ -190,6 +190,13 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         }
     }
     LaunchedEffect(Unit) {
+        appScope.launch {
+            betaUpdateState = runCatching { ReleaseUpdateRepository.checkForUpdate(BuildConfig.GITHUB_REPOSITORY, UpdateChannel.BETA) }
+                .fold(
+                    onSuccess = { update -> update?.let(UpdateState::Available) ?: UpdateState.UpToDate },
+                    onFailure = { error -> UpdateState.Failed(error.message ?: "无法连接 GitHub") }
+                )
+        }
         updateState = runCatching { ReleaseUpdateRepository.checkForUpdate(BuildConfig.GITHUB_REPOSITORY) }
             .fold(
                 onSuccess = { update -> update?.let(UpdateState::Available) ?: UpdateState.UpToDate },
@@ -435,19 +442,24 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     historyToDelete?.let { previousWord -> ConfirmDeleteDialog("删除历史记录", "确定删除“$previousWord”吗？", onDismiss = { historyToDelete = null }) { onDeleteHistory(previousWord); historyToDelete = null } }
 }
 
-@Composable private fun BetaUpdateBanner(state: UpdateState?, onCheck: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
+@Composable private fun BetaUpdateBanner(state: UpdateState, onCheck: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     when (state) {
-        null -> OutlinedButton(onClick = onCheck, modifier = Modifier.fillMaxWidth()) { Text("使用最新测试版") }
         UpdateState.Checking -> Text("正在检查最新测试版…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         UpdateState.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) { Text("暂无可安装的更新测试版", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
         is UpdateState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) { Text("无法检查测试版：${state.reason}", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall); TextButton(onClick = onCheck) { Text("重试") } }
         is UpdateState.Available -> Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                     Text("发现测试版 ${state.update.version}", fontWeight = FontWeight.Bold)
                     Text("测试版需由你主动选择安装", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(onClick = { onUpdate(state.update) }) { Text("安装测试版") }
                 }
-                Button(onClick = { onUpdate(state.update) }) { Text("安装测试版") }
+                if (state.update.releaseNotes.isNotBlank()) {
+                    Text("更新内容", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                    Text(state.update.releaseNotes, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
@@ -504,7 +516,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         }
     }
 }
-@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, themeMode: ThemeMode, warmBackground: Boolean, onAppearanceSaved: (ThemeMode, Boolean) -> Unit, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState?, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
+@Composable private fun NutstoreSettingsPage(repository: NutstoreSettingsRepository, themeMode: ThemeMode, warmBackground: Boolean, onAppearanceSaved: (ThemeMode, Boolean) -> Unit, cardLeftAligned: Boolean, showEnglishMeanings: Boolean, onDisplaySettingsSaved: (Boolean, Boolean) -> Unit, dictionaryRepository: BaiduDictionarySettingsRepository, syncMessage: String, betaUpdateState: UpdateState, onBack: () -> Unit, onSync: (NutstoreConfig) -> Unit, onDictionaryConfigSaved: (BaiduDictionaryConfig) -> Unit, onCheckBeta: () -> Unit, onUpdate: (UpdateInfo) -> Unit) {
     var config by remember { mutableStateOf(repository.load()) }
     var dictionaryConfig by remember { mutableStateOf(dictionaryRepository.load()) }
     var historyLimitText by remember { mutableStateOf(dictionaryConfig.historyLimit.toString()) }
@@ -605,7 +617,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
             (syncMessage.ifBlank { saveStatus }).takeIf { it.isNotBlank() }?.let { item { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
             item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             item { Text("测试版", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            item { Text("测试版包含尚未正式发布的功能，需要由你主动检查并安装。", style = MaterialTheme.typography.bodyMedium) }
+            item { Text("启动时自动检查测试版，安装需由你确认。", style = MaterialTheme.typography.bodyMedium) }
             item { BetaUpdateBanner(betaUpdateState, onCheckBeta, onUpdate) }
             item {
                 val channel = if (BuildConfig.VERSION_NAME.contains("-beta")) "测试版" else "正式版"

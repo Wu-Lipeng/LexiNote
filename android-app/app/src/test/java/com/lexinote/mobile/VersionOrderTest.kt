@@ -1,9 +1,17 @@
 package com.lexinote.mobile
 
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlinx.serialization.json.Json
 
 class VersionOrderTest {
+    @Test fun `update manifest reads release notes and supports older manifests`() {
+        val withNotes = Json.decodeFromString<AndroidUpdateManifest>("""{"version":"0.1.16-beta.1","apkUrl":"https://example.com/app.apk","releaseNotes":"第一行\n第二行"}""")
+        val withoutNotes = Json.decodeFromString<AndroidUpdateManifest>("""{"version":"0.1.15","apkUrl":"https://example.com/app.apk"}""")
+        assertEquals("第一行\n第二行", withNotes.releaseNotes)
+        assertEquals("", withoutNotes.releaseNotes)
+    }
     @Test fun `stable and beta updates use separate manifests`() {
         assertTrue(UpdateChannel.STABLE.manifestReleaseTag != UpdateChannel.BETA.manifestReleaseTag)
         assertTrue(UpdateChannel.STABLE.manifestFileName != UpdateChannel.BETA.manifestFileName)

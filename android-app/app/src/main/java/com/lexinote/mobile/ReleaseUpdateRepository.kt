@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val version: String, val downloadUrl: String, val fileName: String)
+data class UpdateInfo(val version: String, val downloadUrl: String, val fileName: String, val releaseNotes: String = "")
 
 enum class UpdateChannel(val manifestReleaseTag: String, val manifestFileName: String) {
     STABLE("android-update", "android-update.json"),
@@ -30,7 +30,7 @@ sealed interface UpdateState {
     data class Failed(val reason: String) : UpdateState
 }
 
-@Serializable private data class AndroidUpdateManifest(val version: String, val apkUrl: String)
+@Serializable internal data class AndroidUpdateManifest(val version: String, val apkUrl: String, val releaseNotes: String = "")
 
 object ReleaseUpdateRepository {
     private val json = Json { ignoreUnknownKeys = true }
@@ -46,7 +46,7 @@ object ReleaseUpdateRepository {
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val manifest = json.decodeFromString<AndroidUpdateManifest>(reader.readText())
                 if (VersionOrder.compare(manifest.version, BuildConfig.VERSION_NAME) > 0) {
-                    UpdateInfo(manifest.version, manifest.apkUrl, "lexinote-${manifest.version}.apk")
+                    UpdateInfo(manifest.version, manifest.apkUrl, "lexinote-${manifest.version}.apk", manifest.releaseNotes)
                 } else null
             }
         } finally {
