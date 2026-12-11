@@ -349,9 +349,9 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     val due = entries.count { it.review.nextReviewAt == null || it.review.nextReviewAt <= System.currentTimeMillis() }
     val marked = entries.count { it.marked }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    Scaffold(topBar = { TopAppBar(title = { Text("LexiNote 背词") }, actions = { IconButton(onSettings) { Icon(Icons.Default.Settings, "设置") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background), title = { Text("LexiNote 背词") }, actions = { IconButton(onSettings) { Icon(Icons.Default.Settings, "设置") } }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = selectedTab) { listOf("背词", "查词").forEachIndexed { index, title -> Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) }) } }
+            TabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.background) { listOf("背词", "查词").forEachIndexed { index, title -> Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) }) } }
             if (selectedTab == 1) {
                 DictionaryLookupPage(dictionaryConfig, searchHistory, books, onSettings, onLookup, onSaveToBook, onCreateBook, onDeleteHistory, Modifier.weight(1f))
                 return@Scaffold
@@ -395,7 +395,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         if (searchHistory.isNotEmpty()) {
             item { Text("历史记录", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
             items(searchHistory, key = { it.lowercase() }) { previousWord ->
-                ListItem(headlineContent = { Text(previousWord) }, trailingContent = { IconButton(onClick = { historyToDelete = previousWord }) { Icon(Icons.Default.Delete, "删除历史记录") } }, modifier = Modifier.fillMaxWidth().clickable(enabled = !loading && config.isConfigured()) { query(previousWord) })
+                ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(previousWord) }, trailingContent = { IconButton(onClick = { historyToDelete = previousWord }) { Icon(Icons.Default.Delete, "删除历史记录") } }, modifier = Modifier.fillMaxWidth().clickable(enabled = !loading && config.isConfigured()) { query(previousWord) })
                 HorizontalDivider()
             }
         }
@@ -713,7 +713,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
 }
 
 @Composable private fun ReviewLookupPage(config: BaiduDictionaryConfig, searchHistory: List<String>, books: List<StoredWordbook>, onLookup: (String, (Result<DictionaryResult>) -> Unit) -> Unit, onSaveToBook: (DictionaryResult, String) -> Result<Unit>, onCreateBook: (String) -> Result<StoredWordbook>, onDeleteHistory: (String) -> Unit, onBack: () -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text("查词") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回复习") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background), title = { Text("查词") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回复习") } }) }) { padding ->
         DictionaryLookupPage(config, searchHistory, books, onSettings = {}, onLookup = onLookup, onSaveToBook = onSaveToBook, onCreateBook = onCreateBook, onDeleteHistory = onDeleteHistory, modifier = Modifier.fillMaxSize().padding(padding), showSettingsButton = false)
     }
 }
@@ -775,12 +775,12 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     var message by remember { mutableStateOf("") }
     var editingBook by remember { mutableStateOf<StoredWordbook?>(null) }
     var deletingBook by remember { mutableStateOf<StoredWordbook?>(null) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Zotero 词库（${books.size}）") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { IconButton(onImport) { Icon(Icons.Default.FileOpen, "导入") }; IconButton(onClick = { showCreateBook = true }) { Icon(Icons.Default.Add, "新建词库") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background), title = { Text("Zotero 词库（${books.size}）") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { IconButton(onImport) { Icon(Icons.Default.FileOpen, "导入") }; IconButton(onClick = { showCreateBook = true }) { Icon(Icons.Default.Add, "新建词库") } }) }) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item { Text("Zotero", modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item { Text("坚果云 LexiNote 文件夹中的每个 JSON 都会成为一个独立生词本。", modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(books, key = { it.id }) { book ->
-                ListItem(headlineContent = { Text(book.title, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text("${book.entries.size} 个词条") }, trailingContent = { IconButton(onClick = { editingBook = book }) { Icon(Icons.Default.Edit, "编辑词库") } }, modifier = Modifier.clickable { onOpen(book) })
+                ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(book.title, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text("${book.entries.size} 个词条") }, trailingContent = { IconButton(onClick = { editingBook = book }) { Icon(Icons.Default.Edit, "编辑词库") } }, modifier = Modifier.clickable { onOpen(book) })
                 HorizontalDivider()
             }
             message.takeIf { it.isNotBlank() }?.let { item { Text(it, modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
@@ -799,7 +799,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     title = { Text("保存到词库") },
     text = {
         if (books.isEmpty()) Text("暂无词库，请先新建一个词库。")
-        else LazyColumn { items(books, key = { it.id }) { book -> ListItem(headlineContent = { Text(book.title) }, supportingContent = { Text("${book.entries.size} 个词条") }, modifier = Modifier.fillMaxWidth().clickable { onSelect(book) }) } }
+        else LazyColumn { items(books, key = { it.id }) { book -> ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(book.title) }, supportingContent = { Text("${book.entries.size} 个词条") }, modifier = Modifier.fillMaxWidth().clickable { onSelect(book) }) } }
     },
     confirmButton = { TextButton(onClick = onCreateBook) { Text("新建词库") } },
     dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
@@ -844,11 +844,11 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     var editing by remember { mutableStateOf(false) }
     var deletingEntry by remember { mutableStateOf<WordEntry?>(null) }
     val visible = book.entries.filter { it.word.contains(query, true) || it.meanings.any { meaning -> meaning.contains(query, true) } }
-    Scaffold(topBar = { TopAppBar(title = { Text("${book.title}（${book.entries.size}）") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { IconButton(onClick = { editing = !editing }) { Icon(Icons.Default.Edit, if (editing) "完成编辑" else "编辑词条") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background), title = { Text("${book.title}（${book.entries.size}）") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { IconButton(onClick = { editing = !editing }) { Icon(Icons.Default.Edit, if (editing) "完成编辑" else "编辑词条") } }) }) { padding ->
         Column(Modifier.padding(padding)) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(16.dp), label = { Text("搜索单词或释义") }, singleLine = true)
             LazyColumn { items(visible, key = { it.id }) { entry ->
-                ListItem(headlineContent = { Text(entry.word, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(entry.meanings.firstOrNull() ?: "暂无释义", maxLines = 1, overflow = TextOverflow.Ellipsis) }, trailingContent = {
+                ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(entry.word, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(entry.meanings.firstOrNull() ?: "暂无释义", maxLines = 1, overflow = TextOverflow.Ellipsis) }, trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (entry.note.isNotBlank()) Icon(Icons.Default.MenuBook, contentDescription = "有笔记", tint = MaterialTheme.colorScheme.primary)
                         if (editing) IconButton(onClick = { deletingEntry = entry }) { Icon(Icons.Default.Delete, "删除词条") }
@@ -893,4 +893,4 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
     } }
 }
 
-@Composable private fun BackBar(title: String, onBack: () -> Unit, onAction: (() -> Unit)? = null) = TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { if (onAction != null) IconButton(onAction) { Icon(Icons.Default.FileOpen, "导入") } })
+@Composable private fun BackBar(title: String, onBack: () -> Unit, onAction: (() -> Unit)? = null) = TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background), title = { Text(title) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } }, actions = { if (onAction != null) IconButton(onAction) { Icon(Icons.Default.FileOpen, "导入") } })
