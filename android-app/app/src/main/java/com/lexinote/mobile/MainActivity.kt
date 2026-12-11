@@ -67,6 +67,8 @@ private enum class Page { HOME, REVIEW, LIBRARY, WORDBOOK, DETAIL, STUDY_SCOPE, 
 
 private enum class ThemeMode { SYSTEM, LIGHT, WARM, DARK, EYE_COMFORT, STARRY, SUNSET, OCEAN }
 private val LocalThemeMode = staticCompositionLocalOf { ThemeMode.LIGHT }
+private fun studyCardColor(mode: ThemeMode, surface: Color): Color =
+    if (mode == ThemeMode.STARRY) Color(0x94041428) else surface
 
 private fun themeIsDark(mode: ThemeMode, systemDark: Boolean) = when (mode) {
     ThemeMode.SYSTEM -> systemDark
@@ -477,7 +479,7 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
             Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("今日复习", modifier = Modifier.fillMaxWidth(), color = if (mode == ThemeMode.SUNSET) Color(0xFFFFF8E8) else colors.onBackground, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
                 LinearProgressIndicator(progress = { 0.4f }, modifier = Modifier.fillMaxWidth().height(3.dp), color = colors.primary, trackColor = colors.surfaceVariant)
-                Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = if (mode == ThemeMode.STARRY) Color(0x94041428) else colors.surface, contentColor = colors.onSurface, shadowElevation = 2.dp, tonalElevation = 1.dp) {
+                Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = studyCardColor(mode, colors.surface), contentColor = colors.onSurface, shadowElevation = 2.dp, tonalElevation = 1.dp) {
                     Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Surface(shape = RoundedCornerShape(50), color = colors.primaryContainer) {
                             Text("来自论文生词本", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -724,7 +726,8 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f).clickable(enabled = !reveal, onClick = onReveal),
             shape = cardShape,
-            color = MaterialTheme.colorScheme.surface,
+            color = studyCardColor(LocalThemeMode.current, MaterialTheme.colorScheme.surface),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 5.dp,
             tonalElevation = 1.dp
         ) {
