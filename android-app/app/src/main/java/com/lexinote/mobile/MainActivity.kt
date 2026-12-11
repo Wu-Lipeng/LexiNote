@@ -753,10 +753,10 @@ private fun themeColors(themeMode: ThemeMode, warmBackground: Boolean, systemDar
         if (!reveal) Button(onClick = onReveal, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("查看释义", fontWeight = FontWeight.Bold) }
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val markedReview = mode == ReviewMode.MARKED
-            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
+            OutlinedButton(onClick = { onGrade(card, 0, if (markedReview) true else null) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
                 Text(if (markedReview) "不认识\n保留标记" else "再记一次\n明天复习", textAlign = TextAlign.Center)
             }
-            Button(onClick = { onGrade(card, 2, if (markedReview) false else null) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
+            Button(onClick = { onGrade(card, 2, if (markedReview) false else null) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                 Text(if (markedReview) "认识\n取消标记" else "认识了\n间隔复习", textAlign = TextAlign.Center)
             }
         }
