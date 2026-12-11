@@ -41,3 +41,20 @@ jobs:
           }
           if ($previousTag) { $args += @("--notes-start-tag", $previousTag) }
           gh release create @args
+
+      - name: Update shared changelog on main
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$TAG" origin/main
+          git checkout -B changelog-update origin/main
+          node .github/scripts/update-changelog.cjs plugin "$TAG"
+          if ! git diff --quiet -- CHANGELOG.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add CHANGELOG.md
+            git commit -m "docs: record Zotero plugin ${TAG#v} changes"
+            git push origin HEAD:main
+          fi
