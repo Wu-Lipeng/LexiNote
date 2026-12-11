@@ -49,6 +49,24 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
 
+      - name: Update shared changelog on main
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$TAG" origin/main
+          git checkout -B changelog-update origin/main
+          node .github/scripts/update-changelog.cjs android "$TAG"
+          if ! git diff --quiet -- CHANGELOG.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add CHANGELOG.md
+            git commit -m "docs: record Android ${TAG#android-v} changes"
+            git push origin HEAD:main
+          fi
+          node .github/scripts/android-release-notes.cjs "${TAG#android-v}" > "$RUNNER_TEMP/android-release-notes.txt"
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,16 +77,10 @@ jobs:
           if [ ! -f "$APK" ]; then echo "Release APK was not created." >&2; exit 1; fi
           PUBLISHED_APK="android-app/app/build/outputs/apk/release/lexinote-${VERSION}.apk"
           cp "$APK" "$PUBLISHED_APK"
-          ARGS=("$TAG" "$PUBLISHED_APK" "--title" "LexiNote Android ${VERSION}" "--generate-notes")
+          ARGS=("$TAG" "$PUBLISHED_APK" "--title" "LexiNote Android ${VERSION}" "--notes-file" "$RUNNER_TEMP/android-release-notes.txt")
           if [[ "$VERSION" == *-* ]]; then
-            # Each beta summarizes changes since the immediately preceding Android tag.
-            PREVIOUS_TAG="$(git describe --tags --abbrev=0 "${TAG}^" --match 'android-v*' 2>/dev/null || true)"
             ARGS+=("--prerelease")
-          else
-            # A stable release summarizes the entire cycle since the prior stable Android tag.
-            PREVIOUS_TAG="$(git tag --merged "${TAG}^" --list 'android-v*' --sort=-version:refname | grep -E '^android-v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
           fi
-          if [[ -n "$PREVIOUS_TAG" ]]; then ARGS+=("--notes-start-tag" "$PREVIOUS_TAG"); fi
           gh release create "${ARGS[@]}"
 
       - name: Publish update manifest
@@ -87,27 +99,10 @@ jobs:
             MANIFEST_FILE="android-update.json"
             MANIFEST_TITLE="LexiNote Android update manifest"
           fi
-          RELEASE_NOTES="$(gh release view "$TAG" --json body --jq .body)"
+          RELEASE_NOTES="$(cat "$RUNNER_TEMP/android-release-notes.txt")"
           jq -n --arg version "$VERSION" --arg apkUrl "https://github.com/${REPOSITORY}/releases/download/${TAG}/lexinote-${VERSION}.apk" --arg releaseNotes "$RELEASE_NOTES" '{version: $version, apkUrl: $apkUrl, releaseNotes: $releaseNotes}' > "$MANIFEST_FILE"
           if gh release view "$MANIFEST_TAG" >/dev/null 2>&1; then
             gh release upload "$MANIFEST_TAG" "$MANIFEST_FILE" --clobber
           else
             gh release create "$MANIFEST_TAG" "$MANIFEST_FILE" --title "$MANIFEST_TITLE" --notes "Machine-readable Android update manifest." --latest=false
-          fi
-
-      - name: Update shared changelog on main
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          git fetch origin main
-          git merge-base --is-ancestor "$TAG" origin/main
-          git checkout -B changelog-update origin/main
-          node .github/scripts/update-changelog.cjs android "$TAG"
-          if ! git diff --quiet -- CHANGELOG.md; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add CHANGELOG.md
-            git commit -m "docs: record Android ${TAG#android-v} changes"
-            git push origin HEAD:main
           fi

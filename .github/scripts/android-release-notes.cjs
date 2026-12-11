@@ -1,0 +1,10 @@
+const fs = require('node:fs');
+const version = process.argv[2];
+if (!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(version || '')) throw new Error('Invalid Android version');
+const text = fs.readFileSync('CHANGELOG.md', 'utf8').replace(/\r\n/g, '\n');
+const section = text.split(/^## Android 版本\s*$/m)[1]?.split(/^## /m)[0];
+const entries = section?.split(/^### /m) || [];
+const entry = entries.find(part => part.split('\n', 1)[0].startsWith(`${version} — `));
+const notes = entry?.slice(entry.indexOf('\n') + 1).trim();
+if (!notes) throw new Error(`Missing Android changelog entry for ${version}`);
+process.stdout.write(notes + '\n');
