@@ -43,10 +43,21 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       check(saved[2].duplicate,'Duplicate word detected');
       const note=store.get(saved[0].noteID);
       check(note.getNote().includes('alpha')&&note.getNote().includes('beta'),'Concurrent words preserved');
-      const sharedHighlightWord=entry('manual-query');sharedHighlightWord.originalWord='alpha';
+      const sharedHighlightWord=entry('manual-query');sharedHighlightWord.originalWord='originword';
       const savedSharedHighlightWord=await app.saveWord(sharedHighlightWord);
       check(!savedSharedHighlightWord.duplicate&&note.getNote().includes('manual-query'),'Different words from one highlight are saved separately');
       check((await app.saveWord(sharedHighlightWord)).duplicate,'Same word remains a duplicate even when it shares a highlight');
+      const legacyDoc=new DOMParser().parseFromString(note.getNote(),'text/html');
+      const legacyHeading=[...legacyDoc.querySelectorAll('h3')].find(h=>h.textContent==='manual-query');
+      delete legacyHeading.dataset.lexinoteOriginalWord;
+      check(app.matchesSavedWord(legacyHeading,'originword'),'Original source word matches even when the heading attribute is missing');
+      check(!app.matchesSavedWord(legacyHeading,'unrelated'),'Original source fallback does not match another word');
+      note.setNote(legacyDoc.body.innerHTML);
+      check((await app.findSavedWord(a.id,'originword'))?.noteID===note.id,'Original selection locates a saved manual lookup without its heading attribute');
+      let manualLocated=false;legacyHeading.scrollIntoView=()=>{manualLocated=true;};
+      const oldQueryAll=sideDocument.querySelectorAll;sideDocument.querySelectorAll=s=>s==='h3'?[legacyHeading]:[];
+      check(await app.revealSavedWord(a.id,'originword') && manualLocated,'Original selection scrolls to the manually queried entry');
+      sideDocument.querySelectorAll=oldQueryAll;
       const directAssociation=await app.saveWord({...entry('associated'),annotationID:'annotation-direct'});
       check(!directAssociation.duplicate&&note.getNote().includes('annotation=annotation-direct'),'New entries persist their annotation ID in the initial note write');
       check(note.reloaded,'Saved note is reloaded and verified before it is reported as saved');
@@ -94,7 +105,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,25);
+    assert.equal(results.length,29);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');

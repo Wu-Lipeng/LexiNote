@@ -744,9 +744,11 @@ var LexiNoteRuntime = class {
     return pending;
   }
   matchesSavedWord(heading, normalizedWord) {
+    if (!normalizedWord) return false;
     return heading.dataset.lexinoteWord === normalizedWord
       || heading.dataset.lexinoteOriginalWord === normalizedWord
-      || LexiNoteCore.normalize(heading.textContent.trim()) === normalizedWord;
+      || LexiNoteCore.normalize(heading.textContent.trim()) === normalizedWord
+      || LexiNoteCore.normalize(this.entrySourceLine(heading)?.textContent.match(/^原文词：(.+?) · /)?.[1] || "") === normalizedWord;
   }
   isWordHeading(heading) {
     return Boolean(heading) && !heading.querySelector?.("a[href]") && Boolean(LexiNoteCore.wordFrom(heading.textContent));
