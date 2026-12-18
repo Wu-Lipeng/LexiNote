@@ -20,7 +20,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
         isEditable(){return !this.readOnly;} hasTag(tag){return this.tags.includes(tag);} addTag(tag){this.tags.push(tag);}
         getNote(){return this.text;} setNote(text){this.text=text;}
         getNotes(){return [...store.values()].filter(n=>n.type==='note'&&n.parentID===this.id&&!n.deleted).map(n=>n.id);}
-        async saveTx(){await new Promise(r=>setTimeout(r,1));if(!this.id)this.id=nextID++;store.set(this.id,this);return this.id;}
+        async saveTx(){await new Promise(r=>setTimeout(r,1));if(this.type==='note'){const doc=new DOMParser().parseFromString(this.text,'text/html');for(const h of doc.querySelectorAll('h3')) for(const attr of [...h.attributes]) if(attr.name.startsWith('data-lexinote-')) h.removeAttribute(attr.name);this.text=doc.body.innerHTML;}if(!this.id)this.id=nextID++;store.set(this.id,this);return this.id;}
         async reload(){this.reloaded=true;return this;}
       }
       let pref='{}';
@@ -52,6 +52,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       delete legacyHeading.dataset.lexinoteOriginalWord;
       check(app.matchesSavedWord(legacyHeading,'originword'),'Original source word matches even when the heading attribute is missing');
       check(!app.matchesSavedWord(legacyHeading,'unrelated'),'Original source fallback does not match another word');
+      check(app.indexHeadings([legacyHeading]).byWord.originword?.[0]===legacyHeading,'Highlight matching indexes the persisted original word without custom attributes');
       note.setNote(legacyDoc.body.innerHTML);
       check((await app.findSavedWord(a.id,'originword'))?.noteID===note.id,'Original selection locates a saved manual lookup without its heading attribute');
       let manualLocated=false;legacyHeading.scrollIntoView=()=>{manualLocated=true;};
@@ -60,6 +61,10 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       sideDocument.querySelectorAll=oldQueryAll;
       const directAssociation=await app.saveWord({...entry('associated'),annotationID:'annotation-direct'});
       check(!directAssociation.duplicate&&note.getNote().includes('annotation=annotation-direct'),'New entries persist their annotation ID in the initial note write');
+      let lostOriginal=false;try{await app.verifySavedWord(note.id,'associated','different');}catch(e){lostOriginal=e.message.includes('原文词信息未能保存');}
+      check(lostOriginal,'Verification reports a missing original word after save');
+      let lostAnnotation=false;try{await app.verifySavedWord(note.id,'associated','associated','missing');}catch(e){lostAnnotation=e.message.includes('高亮关联未能保存');}
+      check(lostAnnotation,'Verification reports a missing annotation association after save');
       check(note.reloaded,'Saved note is reloaded and verified before it is reported as saved');
       check(note.getNote().includes('?page=3'),'Source page link preserved');
       note.setNote(note.getNote().replace('</h1>','</h1><p>Manual text</p>'));
@@ -105,7 +110,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,29);
+    assert.equal(results.length,32);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');

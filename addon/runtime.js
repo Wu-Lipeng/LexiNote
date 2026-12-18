@@ -781,10 +781,11 @@ var LexiNoteRuntime = class {
   }
   headingMatchData(heading) {
     const word = String(heading.textContent || "").trim();
+    const sourceWord = this.entrySourceReference(heading).originalWord;
     return {
       word,
       normalizedWord: heading.dataset.lexinoteWord || LexiNoteCore.normalize(word),
-      normalizedOriginalWord: heading.dataset.lexinoteOriginalWord || "",
+      normalizedOriginalWord: LexiNoteCore.normalize(sourceWord) || heading.dataset.lexinoteOriginalWord || "",
       annotationID: this.annotationIDForHeading(heading)
     };
   }
@@ -1757,11 +1758,11 @@ var LexiNoteRuntime = class {
       if (!fresh) await note.reload(["note"], true).catch(() => {});
       throw new Error("笔记保存失败，请检查文献库权限后重试。");
     }
-    await this.verifySavedWord(note.id, normalizedWord);
+    await this.verifySavedWord(note.id, normalizedWord, normalizedOriginalWord, annotationID);
     this.queueAutoSync(parent);
     return { noteID: note.id, duplicate: false };
   }
-  async verifySavedWord(noteID, normalizedWord) {
+  async verifySavedWord(noteID, normalizedWord, normalizedOriginalWord = "", annotationID = "") {
     // A successful saveTx can leave the in-memory note editor on an older
     // revision. Reload before opening it, then verify that the entry survived
     // the write. This keeps the UI from claiming success for an invisible or
@@ -1777,6 +1778,13 @@ var LexiNoteRuntime = class {
       h.dataset.lexinoteWord === normalizedWord || LexiNoteCore.normalize(h.textContent.trim()) === normalizedWord
     );
     if (!heading) throw new Error("生词本保存后未找到该单词，请重试。");
+    const source = this.entrySourceReference(heading);
+    if (normalizedOriginalWord && LexiNoteCore.normalize(source.originalWord) !== normalizedOriginalWord) {
+      throw new Error("单词已保存，但原文词信息未能保存，请检查生词本后重试。");
+    }
+    if (annotationID && source.annotationID !== annotationID) {
+      throw new Error("单词已保存，但高亮关联未能保存，请检查生词本后重试。");
+    }
     return note;
   }
   stop() {
