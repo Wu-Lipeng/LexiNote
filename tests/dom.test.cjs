@@ -83,7 +83,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       check(alpha.meanings.includes('释义 alpha')&&exported.entries.filter(e=>e.normalizedWord==='alpha').length===1,'LexiNote duplicate wins by default');
       check(deviation.originalWord==='deviations'&&deviation.sourceSentence==='Some deviations occur.'&&deviation.source.pageLabel==='4','ReadIN source and original form exported');
       const readinID=deviation.id;app.config.wordbookDuplicatePreference='readin';exported=await app.exportWordbook(p);
-      check(exported.entries.find(e=>e.normalizedWord==='alpha').id===alpha.id&&exported.entries.find(e=>e.normalizedWord==='alpha').meanings.join('\n')==='词典：词典释义','ReadIN duplicate retains LexiNote ID and only dictionary meanings');
+      check(exported.entries.find(e=>e.normalizedWord==='alpha').id===alpha.id&&exported.entries.find(e=>e.normalizedWord==='alpha').meanings.join('\n')==='词典释义','ReadIN duplicate retains LexiNote ID and strips the dictionary label');
       check(exported.entries.find(e=>e.word==='deviation').id===readinID,'ReadIN ID remains stable across exports');
       readinNote.setNote(readinNote.getNote().replace('<br>词典：偏差',''));exported=await app.exportWordbook(p);
       check(exported.entries.find(e=>e.word==='deviation').meanings.length===0,'ReadIN without dictionary meaning does not export contextual meaning');
