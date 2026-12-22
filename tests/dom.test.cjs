@@ -16,7 +16,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       const store=new Map();let nextID=1;
       class Item {
         constructor(type){this.type=type;this.libraryID=1;this.tags=[];this.text='';this.deleted=false;this.key='KEY'+nextID;}
-        isAttachment(){return this.type==='attachment';} isRegularItem(){return this.type==='journalArticle';}
+        isAttachment(){return this.type==='attachment';} isRegularItem(){return this.type==='journalArticle';} isNote(){return this.type==='note';}
         isEditable(){return !this.readOnly;} hasTag(tag){return this.tags.includes(tag);} addTag(tag){this.tags.push(tag);}
         getNote(){return this.text;} setNote(text){this.text=text;}
         getNotes(){return [...store.values()].filter(n=>n.type==='note'&&n.parentID===this.id&&!n.deleted).map(n=>n.id);}
@@ -87,6 +87,12 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       check(exported.entries.find(e=>e.word==='deviation').id===readinID,'ReadIN ID remains stable across exports');
       readinNote.setNote(readinNote.getNote().replace('<br>词典：偏差',''));exported=await app.exportWordbook(p);
       check(exported.entries.find(e=>e.word==='deviation').meanings.length===0,'ReadIN without dictionary meaning does not export contextual meaning');
+      const configured=app.isNutstoreConfigured;const queue=app.queueAutoSync;const notified=[];
+      app.isNutstoreConfigured=()=>true;app.queueAutoSync=parent=>notified.push(parent.id);app.config.nutstoreAutoSync=true;
+      await app.onReadinNotesChanged('modify','item',[readinNote.id,note.id]);
+      check(notified.length===1&&notified[0]===p.id,'ReadIN changes enqueue only their parent document');
+      await app.onReadinNotesChanged('delete','item',[readinNote.id]);app.config.nutstoreAutoSync=false;await app.onReadinNotesChanged('modify','item',[readinNote.id]);
+      check(notified.length===1,'Delete notifications and disabled auto sync do not enqueue');app.queueAutoSync=queue;app.isNutstoreConfigured=configured;
       readinNote.setNote(readinNote.getNote().replace('2 个词','3 个词'));let badReadin=false;try{await app.exportWordbook(p);}catch(e){badReadin=e.message.includes('数量');}check(badReadin,'Malformed ReadIN count blocks export');
       readinNote.deleted=true;
       const openedBeforeDisable=openedNotes.length;app.config.openNoteAfterSave=false;
@@ -122,7 +128,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,38);
+    assert.equal(results.length,40);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');

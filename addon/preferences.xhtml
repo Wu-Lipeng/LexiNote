@@ -52,7 +52,7 @@
         <html:label for="lexinote-wordbookDuplicatePreference">重复词优先</html:label>
         <html:div><html:select id="lexinote-wordbookDuplicatePreference"><html:option value="lexinote">LexiNote</html:option><html:option value="readin">ReadIN</html:option></html:select><html:small style="display:block">同一文献的两种笔记有重复单词时，选择保留哪一方的内容。导出和同步均生效。</html:small></html:div>
         <html:label for="lexinote-nutstoreAutoSync">自动同步</html:label>
-        <html:label><html:input id="lexinote-nutstoreAutoSync" type="checkbox"/> 生词本变更后自动上传已同步的词库</html:label>
+        <html:label><html:input id="lexinote-nutstoreAutoSync" type="checkbox"/> LexiNote 生词本或 ReadIN 词汇笔记变更后自动上传已同步的词库</html:label>
         <html:label for="lexinote-nutstoreAutoSyncDebounce">防抖延迟（秒）</html:label>
         <html:div><html:select id="lexinote-nutstoreAutoSyncDebouncePreset" aria-label="防抖延迟预设"><html:option value="1">1 秒</html:option><html:option value="5">5 秒</html:option><html:option value="60">60 秒</html:option><html:option value="300">300 秒</html:option><html:option value="custom">自定义</html:option></html:select><html:input id="lexinote-nutstoreAutoSyncDebounce" type="number" min="1" max="300" aria-label="自定义防抖延迟（秒）" style="display:none;margin-top:6px"/><html:small style="display:block">最后一次编辑结束后等待多久再上传。</html:small></html:div>
         <html:label for="lexinote-nutstoreAutoSyncMinInterval">最小同步间隔（秒）</html:label>

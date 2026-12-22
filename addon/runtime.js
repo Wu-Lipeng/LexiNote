@@ -20,6 +20,7 @@ var LexiNoteRuntime = class {
     this.autoSyncFailures = new Map();
     this.alive = true;
     this.handler = event => this.selection(event);
+    this.readinObserver = { notify: (event, type, ids) => { void this.onReadinNotesChanged(event, type, ids).catch(error => Zotero.logError?.(error)); } };
     this.config = this.readConfig();
     this.revision = 0;
   }
@@ -38,7 +39,23 @@ var LexiNoteRuntime = class {
       scripts: [this.rootURI + "preferences.js"]
     });
     Zotero.Reader.registerEventListener("renderTextSelectionPopup", this.handler, this.id);
+    this.readinObserverID = Zotero.Notifier.registerObserver(this.readinObserver, ["item"], "lexinote-readin");
     this.updateNoteLocatorScanning();
+  }
+  async onReadinNotesChanged(event, type, ids) {
+    if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured() || type !== "item" || !["add", "modify"].includes(event)) return;
+    const items = await Zotero.Items.getAsync(ids);
+    const parents = new Set();
+    for (const note of items || []) {
+      if (!note || note.deleted || !note.isNote?.() || !note.parentID || note.hasTag?.(this.tag)) continue;
+      const document = new DOMParser().parseFromString(note.getNote(), "text/html");
+      if (String(document.body.querySelector("h1")?.textContent || "").trim() !== "ReadIN 词汇") continue;
+      parents.add(note.parentID);
+    }
+    for (const parentID of parents) {
+      const parent = await Zotero.Items.getAsync(parentID);
+      if (this.alive && parent && !parent.deleted && parent.isRegularItem?.()) this.queueAutoSync(parent);
+    }
   }
   autoSyncDelayMilliseconds(parentID) {
     const debounce = this.config.nutstoreAutoSyncDebounce * 1000;
@@ -66,7 +83,7 @@ var LexiNoteRuntime = class {
     return true;
   }
   queueAutoSync(parent) {
-    // This is deliberately called only from LexiNote's own successful writes.
+    // LexiNote writes and ReadIN note notifications share the same queue.
     void this.scheduleAutoSync(parent).then(scheduled => {
       if (!scheduled) this.autoSyncFailures.set(Number(parent?.id), "自动同步未配置或未找到对应的坚果云词库文件。");
     }).catch(error => {
@@ -1851,6 +1868,8 @@ var LexiNoteRuntime = class {
   }
   stop() {
     this.alive = false;
+    if (this.readinObserverID) Zotero.Notifier.unregisterObserver(this.readinObserverID);
+    this.readinObserverID = null;
     Zotero.Reader.unregisterEventListener("renderTextSelectionPopup", this.handler);
     for (const timer of this.autoSyncTimers.values()) clearTimeout(timer);
     this.autoSyncTimers.clear();
