@@ -4,7 +4,7 @@ var LexiNotePreferences = window.LexiNotePreferences = {
     const app = Zotero.LexiNote;
     if (!app || $("settings").dataset.initialized) return;
     $("settings").dataset.initialized = "true";
-    const names = ["provider", "endpoint", "method", "headers", "body", "meaningPath", "phoneticPath", "examplePath", "target", "delay", "timeout", "highlightColor", "highlightType", "nutstoreServerUrl", "nutstoreAutoSyncDebounce", "nutstoreAutoSyncMinInterval"];
+    const names = ["provider", "endpoint", "method", "headers", "body", "meaningPath", "phoneticPath", "examplePath", "target", "delay", "timeout", "highlightColor", "highlightType", "nutstoreServerUrl", "nutstoreAutoSyncDebounce", "nutstoreAutoSyncMinInterval", "wordbookDuplicatePreference"];
     for (const name of names) $(name).value = app.config[name];
     const syncIntervalPresets = new Set(["1", "5", "60", "300"]);
     const configureSyncIntervalControl = name => {

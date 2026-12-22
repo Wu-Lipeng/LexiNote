@@ -1037,16 +1037,75 @@ var LexiNoteRuntime = class {
       .replace(/[\\/:*?"<>|\u0000-\u001F]/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/g, "").slice(0, 120);
     return `${title || "未命名文献"}-lexinote-wordbook.json`;
   }
+  readinEntries(note, root, parent) {
+    const title = root.querySelector("h1");
+    if (String(title?.textContent || "").trim() !== "ReadIN 词汇") return null;
+    const entries = [];
+    const blocks = [];
+    let block = [];
+    for (let el = title.nextElementSibling; el; el = el.nextElementSibling) {
+      if (el.tagName === "HR") { if (block.length) blocks.push(block); block = []; }
+      else block.push(el);
+    }
+    if (block.length) blocks.push(block);
+    for (const elements of blocks) {
+      const heading = elements.find(el => el.tagName === "P" && ["B", "STRONG"].includes(el.firstElementChild?.tagName));
+      if (!heading) continue; // Introductory ReadIN link.
+      const word = String(heading.firstElementChild.textContent || "").trim();
+      const meaning = elements.find(el => /^这里[：:]/.test(el.textContent.trim()));
+      const source = elements.find(el => /^原文[：:]/.test(el.textContent.trim()));
+      if (!word || !meaning || !source) throw new Error("ReadIN 词汇笔记格式无法识别，已停止导出以免丢失词条。");
+      const sourceLink = source.querySelector('a[href^="zotero://open-pdf/"]');
+      const sourceText = String(source.textContent || "");
+      const originalWord = String(source.querySelector("b, strong")?.textContent || word).trim();
+      const rawMeaning = meaning.innerHTML.replace(/<br\s*\/?\s*>/gi, "\n");
+      const meaningDoc = new DOMParser().parseFromString(rawMeaning, "text/html");
+      const meanings = String(meaningDoc.body.textContent || "").split("\n").map(s => s.trim()).filter(Boolean);
+      const sentence = sourceText.match(/^原文[：:]([\s\S]*?)(?:第\s*\d+\s*页|$)/)?.[1]?.trim() || "";
+      const tags = [...sourceText.matchAll(/#([^#·]+)/g)].map(m => m[1].trim()).filter(Boolean);
+      const url = sourceLink?.getAttribute("href") || "";
+      const attachmentKey = url.match(/\/items\/([^/?#]+)/)?.[1] || "";
+      const pageLabel = sourceLink?.textContent?.match(/第\s*(.*?)\s*页/)?.[1] || "";
+      const savedDate = sourceText.match(/\d{4}[/-]\d{1,2}[/-]\d{1,2}/)?.[0] || null;
+      const normalizedWord = LexiNoteCore.normalize(word);
+      if (entries.some(entry => entry.normalizedWord === normalizedWord)) throw new Error(`ReadIN 词汇笔记中存在重复词“${word}”，请先整理后同步。`);
+      entries.push({ id: `readin:${note.libraryID}:${note.key}:${encodeURIComponent(normalizedWord)}`, word, normalizedWord, originalWord,
+        phonetic: String(heading.textContent || "").slice(String(heading.firstElementChild.textContent || "").length).trim(), meanings,
+        example: "", sourceSentence: sentence || null,
+        source: { ...this.wordbookIdentity(parent), title: parent?.getField?.("title") || "", attachmentKey, pageLabel, url },
+        createdAt: null, savedDate, review: { status: "new", repetitions: 0, ease: 2.5, nextReviewAt: null }, tags });
+    }
+    const advertisedCount = String(root.textContent || "").match(/(\d+)\s*个词/)?.[1];
+    if (advertisedCount && Number(advertisedCount) !== entries.length) throw new Error("ReadIN 词汇笔记的词条数量与标题不符，已停止导出，请检查笔记格式。");
+    return entries;
+  }
   async exportWordbook(parent) {
     const entries = [];
+    const readin = [];
     const notes = await Zotero.Items.getAsync(parent.getNotes());
     for (const note of notes) {
-      if (note.deleted || !note.hasTag?.(this.tag)) continue;
+      if (note.deleted) continue;
       const document = new DOMParser().parseFromString(note.getNote(), "text/html");
       const root = document.body.querySelector("div[data-schema-version]") || document.body;
+      if (!note.hasTag?.(this.tag)) {
+        const imported = this.readinEntries(note, root, parent);
+        if (imported) readin.push(...imported);
+        continue;
+      }
       const headings = this.wordHeadings(root);
       for (let ordinal = 0; ordinal < headings.length; ordinal++) {
         entries.push(await this.exportEntry(headings[ordinal], note, parent, ordinal));
+      }
+    }
+    const aliases = entry => new Set([entry.normalizedWord, entry.originalWord && LexiNoteCore.normalize(entry.originalWord)].filter(Boolean));
+    for (const incoming of readin) {
+      const words = aliases(incoming);
+      const matches = entries.filter(entry => [...aliases(entry)].some(word => words.has(word)));
+      if (matches.length > 1) throw new Error(`ReadIN 词条“${incoming.word}”匹配多个词条，请先整理后同步。`);
+      if (!matches.length) entries.push(incoming);
+      else if (this.config.wordbookDuplicatePreference === "readin") {
+        const index = entries.indexOf(matches[0]);
+        entries[index] = { ...incoming, id: matches[0].id };
       }
     }
     return {

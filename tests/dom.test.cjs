@@ -77,6 +77,16 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       p.readOnly=true;let rejected=false;try{await app.saveWord(entry('no'));}catch(e){rejected=e.message.includes('只读');}check(rejected,'Read-only library rejected');p.readOnly=false;
       const orphan=new Item('attachment');await orphan.saveTx();rejected=false;try{await app.saveWord(entry('no',orphan.id));}catch(e){rejected=e.message.includes('父条目');}check(rejected,'Standalone attachment explained');
       app.config={...LexiNoteCore.defaults,endpoint:'https://example.org/?q={{word}}',delay:150};
+      const readinNote=new Item('note');readinNote.parentID=p.id;
+      readinNote.setNote('<h1>ReadIN 词汇</h1><p>ReadIN · 2 个词</p><p><b>Alpha</b> /alpha/</p><p>这里：<b>语境释义</b><br>词典：词典释义</p><p>原文：An <b>alpha</b> example.<br><a href="zotero://open-pdf/library/items/TEST?page=1">第 3 页</a> · 2026/12/21 · #标签</p><hr><p><b>deviation</b> /test/</p><p>这里：<b>偏离</b><br>词典：偏差</p><p>原文：Some <b>deviations</b> occur.<br><a href="zotero://open-pdf/library/items/TEST?page=2">第 4 页</a> · 2026/12/22</p>');await readinNote.saveTx();
+      let exported=await app.exportWordbook(p);const alpha=exported.entries.find(e=>e.word==='alpha');const deviation=exported.entries.find(e=>e.word==='deviation');
+      check(alpha.meanings.includes('释义 alpha')&&exported.entries.filter(e=>e.normalizedWord==='alpha').length===1,'LexiNote duplicate wins by default');
+      check(deviation.originalWord==='deviations'&&deviation.sourceSentence==='Some deviations occur.'&&deviation.source.pageLabel==='4','ReadIN source and original form exported');
+      const readinID=deviation.id;app.config.wordbookDuplicatePreference='readin';exported=await app.exportWordbook(p);
+      check(exported.entries.find(e=>e.normalizedWord==='alpha').id===alpha.id&&exported.entries.find(e=>e.normalizedWord==='alpha').meanings[0].includes('语境释义'),'ReadIN duplicate uses existing LexiNote ID');
+      check(exported.entries.find(e=>e.word==='deviation').id===readinID,'ReadIN ID remains stable across exports');
+      readinNote.setNote(readinNote.getNote().replace('2 个词','3 个词'));let badReadin=false;try{await app.exportWordbook(p);}catch(e){badReadin=e.message.includes('数量');}check(badReadin,'Malformed ReadIN count blocks export');
+      readinNote.deleted=true;
       const openedBeforeDisable=openedNotes.length;app.config.openNoteAfterSave=false;
       check(await app.openNotebookAtEnd(999)===false&&openedNotes.length===openedBeforeDisable,'Disabled notebook opening does not open a note');
       app.config.openNoteAfterSave=true;
@@ -110,7 +120,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,32);
+    assert.equal(results.length,37);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');
@@ -182,11 +192,13 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       $('nutstoreAutoSyncDebouncePreset').value='custom';$('nutstoreAutoSyncDebouncePreset').dispatchEvent(new Event('change'));
       $('nutstoreAutoSyncDebounce').value='42';
       $('nutstoreAutoSyncMinIntervalPreset').value='300';$('nutstoreAutoSyncMinIntervalPreset').dispatchEvent(new Event('change'));
+      $('wordbookDuplicatePreference').value='readin';$('wordbookDuplicatePreference').dispatchEvent(new Event('change'));
       $('save').click();
       await new Promise(resolve=>setTimeout(resolve,0));
       return {debounce:Zotero.LexiNote.config.nutstoreAutoSyncDebounce,minInterval:Zotero.LexiNote.config.nutstoreAutoSyncMinInterval,debounceVisible:$('nutstoreAutoSyncDebounce').style.display,minIntervalVisible:$('nutstoreAutoSyncMinInterval').style.display};
     });
     assert.deepEqual(syncIntervals,{debounce:42,minInterval:300,debounceVisible:'block',minIntervalVisible:'none'});
+    assert.equal(await page.evaluate(()=>Zotero.LexiNote.config.wordbookDuplicatePreference),'readin');
     assert.equal(await page.evaluate(()=>{const event=new Event('close',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),false);
     await page.evaluate(()=>document.getElementById('lexinote-test').click());
     await page.waitForFunction(()=>document.getElementById('lexinote-status').textContent.includes('测试成功'));

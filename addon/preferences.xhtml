@@ -49,6 +49,8 @@
       <html:div style="display:grid;grid-template-columns:115px minmax(220px,1fr);gap:10px;align-items:start">
         <html:label for="lexinote-nutstoreEnabled">启用同步</html:label>
         <html:label><html:input id="lexinote-nutstoreEnabled" type="checkbox"/> 启用坚果云同步</html:label>
+        <html:label for="lexinote-wordbookDuplicatePreference">重复词优先</html:label>
+        <html:div><html:select id="lexinote-wordbookDuplicatePreference"><html:option value="lexinote">LexiNote</html:option><html:option value="readin">ReadIN</html:option></html:select><html:small style="display:block">同一文献的两种笔记有重复单词时，选择保留哪一方的内容。导出和同步均生效。</html:small></html:div>
         <html:label for="lexinote-nutstoreAutoSync">自动同步</html:label>
         <html:label><html:input id="lexinote-nutstoreAutoSync" type="checkbox"/> 生词本变更后自动上传已同步的词库</html:label>
         <html:label for="lexinote-nutstoreAutoSyncDebounce">防抖延迟（秒）</html:label>
