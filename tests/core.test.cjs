@@ -66,7 +66,9 @@ test('Baidu general mode accepts own credentials or local trial mode', () => {
   assert.throws(() => C.validate({ ...C.defaults, showNoteLocateStatus: 'yes' }), /高亮定位提示/);
   assert.throws(() => C.validate({ ...C.defaults, nutstoreAutoSync: 'yes' }), /坚果云自动同步设置/);
   assert.throws(() => C.validate({ ...C.defaults, nutstoreAutoSyncDebounce: 0 }), /防抖延迟/);
-  assert.throws(() => C.validate({ ...C.defaults, nutstoreAutoSyncMinInterval: 3601 }), /最小间隔/);
+  assert.equal(C.validate({ ...C.defaults, nutstoreAutoSyncMinInterval: 86400 }, true).nutstoreAutoSyncMinInterval, 86400);
+  assert.throws(() => C.validate({ ...C.defaults, nutstoreAutoSyncMinInterval: 0 }), /最小间隔/);
+  assert.throws(() => C.validate({ ...C.defaults, nutstoreAutoSyncMinInterval: Number.MAX_SAFE_INTEGER + 1 }), /最小间隔/);
 });
 function runtime(initialConfig = base, credentials = {}) {
   let sent = 0;
@@ -214,6 +216,15 @@ test('automatic Nutstore sync debounces per wordbook and preserves the configure
   app.autoSyncLastAt.set(42,Date.now());
   assert.ok(app.autoSyncDelayMilliseconds(42)>=1900);
   for (const timer of app.autoSyncTimers.values()) clearTimeout(timer);
+});
+test('long sync intervals wait in bounded timer segments without delaying the first sync', async () => {
+  const {app,context}=runtime({...base, nutstoreEnabled:true, nutstoreAutoSync:true, nutstoreAutoSyncDebounce:1, nutstoreAutoSyncMinInterval:3000000});
+  app.isNutstoreConfigured=()=>true; app.savedNutstoreFilename=async()=> 'paper.json';
+  const timers=[]; context.setTimeout=(fn,delay)=>{timers.push({fn,delay});return timers.length;}; context.clearTimeout=()=>{};
+  await app.scheduleAutoSync({id:42}); assert.equal(timers[0].delay,1000);
+  app.autoSyncLastAt.set(42,Date.now()); await app.scheduleAutoSync({id:42});
+  assert.equal(timers[1].delay,2147483647);
+  timers[1].fn(); assert.equal(timers.length,3); assert.equal(timers[2].delay,2147483647);
 });
 test('automatic Nutstore sync restores a missing local filename mapping before queuing', async () => {
   const {app}=runtime({...base, nutstoreEnabled:true, nutstoreAutoSync:true, nutstoreAutoSyncDebounce:1, nutstoreAutoSyncMinInterval:1});

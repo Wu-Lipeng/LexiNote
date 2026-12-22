@@ -199,13 +199,13 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       const $=id=>document.getElementById('lexinote-'+id);
       $('nutstoreAutoSyncDebouncePreset').value='custom';$('nutstoreAutoSyncDebouncePreset').dispatchEvent(new Event('change'));
       $('nutstoreAutoSyncDebounce').value='42';
-      $('nutstoreAutoSyncMinIntervalPreset').value='300';$('nutstoreAutoSyncMinIntervalPreset').dispatchEvent(new Event('change'));
+      $('nutstoreAutoSyncMinIntervalPreset').value='86400';$('nutstoreAutoSyncMinIntervalPreset').dispatchEvent(new Event('change'));
       $('wordbookDuplicatePreference').value='readin';$('wordbookDuplicatePreference').dispatchEvent(new Event('change'));
       $('save').click();
       await new Promise(resolve=>setTimeout(resolve,0));
       return {debounce:Zotero.LexiNote.config.nutstoreAutoSyncDebounce,minInterval:Zotero.LexiNote.config.nutstoreAutoSyncMinInterval,debounceVisible:$('nutstoreAutoSyncDebounce').style.display,minIntervalVisible:$('nutstoreAutoSyncMinInterval').style.display};
     });
-    assert.deepEqual(syncIntervals,{debounce:42,minInterval:300,debounceVisible:'block',minIntervalVisible:'none'});
+    assert.deepEqual(syncIntervals,{debounce:42,minInterval:86400,debounceVisible:'block',minIntervalVisible:'none'});
     assert.equal(await page.evaluate(()=>Zotero.LexiNote.config.wordbookDuplicatePreference),'readin');
     assert.equal(await page.evaluate(()=>{const event=new Event('close',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),false);
     await page.evaluate(()=>document.getElementById('lexinote-test').click());

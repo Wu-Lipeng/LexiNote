@@ -75,7 +75,7 @@ var LexiNoteCore = (() => {
     if (typeof c.nutstoreAutoSync !== "boolean") throw new Error("坚果云自动同步设置不正确。");
     if (!["lexinote", "readin"].includes(c.wordbookDuplicatePreference)) throw new Error("重复词优先来源设置不正确。");
     if (!Number.isInteger(c.nutstoreAutoSyncDebounce) || c.nutstoreAutoSyncDebounce < 1 || c.nutstoreAutoSyncDebounce > 300) throw new Error("坚果云自动同步防抖延迟应为 1–300 秒。");
-    if (!Number.isInteger(c.nutstoreAutoSyncMinInterval) || c.nutstoreAutoSyncMinInterval < 1 || c.nutstoreAutoSyncMinInterval > 3600) throw new Error("坚果云自动同步最小间隔应为 1–3600 秒。");
+    if (!Number.isSafeInteger(c.nutstoreAutoSyncMinInterval) || c.nutstoreAutoSyncMinInterval < 1) throw new Error("坚果云自动同步最小间隔应为大于零的整数秒。");
     if (!/^#[0-9a-f]{6}$/i.test(c.highlightColor)) throw new Error("标记颜色格式不正确。");
     if (!["highlight", "underline"].includes(c.highlightType)) throw new Error("标记样式不正确。");
     if (["baidu", "baidu-general"].includes(c.provider)) {

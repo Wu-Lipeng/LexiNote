@@ -60,8 +60,22 @@ var LexiNoteRuntime = class {
   autoSyncDelayMilliseconds(parentID) {
     const debounce = this.config.nutstoreAutoSyncDebounce * 1000;
     const minimum = this.config.nutstoreAutoSyncMinInterval * 1000;
-    const remaining = Math.max(0, (this.autoSyncLastAt.get(parentID) || 0) + minimum - Date.now());
+    const lastAt = this.autoSyncLastAt.get(parentID);
+    const remaining = lastAt === undefined ? 0 : Math.max(0, lastAt + minimum - Date.now());
     return Math.max(debounce, remaining);
+  }
+  armAutoSyncTimer(parentID, delay) {
+    clearTimeout(this.autoSyncTimers.get(parentID));
+    const deadline = Date.now() + delay;
+    const arm = () => {
+      const remaining = Math.max(0, deadline - Date.now());
+      this.autoSyncTimers.set(parentID, setTimeout(() => {
+        if (Date.now() < deadline) { arm(); return; }
+        this.autoSyncTimers.delete(parentID);
+        void this.enqueueAutoSync(parentID);
+      }, Math.min(remaining, 2147483647)));
+    };
+    arm();
   }
   async scheduleAutoSync(parent) {
     if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return false;
@@ -74,12 +88,8 @@ var LexiNoteRuntime = class {
       await this.saveNutstoreFilename(parent, filename);
     }
     const parentID = Number(parent.id);
-    clearTimeout(this.autoSyncTimers.get(parentID));
     const delay = this.autoSyncDelayMilliseconds(parentID);
-    this.autoSyncTimers.set(parentID, setTimeout(() => {
-      this.autoSyncTimers.delete(parentID);
-      void this.enqueueAutoSync(parentID);
-    }, delay));
+    this.armAutoSyncTimer(parentID, delay);
     return true;
   }
   queueAutoSync(parent) {
@@ -113,7 +123,7 @@ var LexiNoteRuntime = class {
         await this.saveNutstoreFilename(parent, filename);
       }
       const remaining = this.autoSyncDelayMilliseconds(parentID) - this.config.nutstoreAutoSyncDebounce * 1000;
-      if (remaining > 0) { await new Promise(resolve => setTimeout(resolve, remaining)); }
+      if (remaining > 0) { if (!this.autoSyncTimers.has(parentID)) this.armAutoSyncTimer(parentID, remaining); return; }
       const result = await this.autoSyncWithTimeout(this.syncWordbookToNutstore(parent, filename, false));
       this.autoSyncLastAt.set(parentID, Date.now());
       this.autoSyncFailures.delete(parentID);
