@@ -234,6 +234,24 @@
 
 ## Zotero 插件版本
 
+## 0.2.28 — 2026-12-22
+
+- Release Zotero plugin 0.2.28
+  
+  Publish ReadIN vocabulary import and configurable duplicate precedence, exclude contextual explanations and dictionary labels, and automatically sync ReadIN note changes using the existing Nutstore queue. Update the Zotero update manifest for the stable release.
+- feat: automatically sync changes to ReadIN vocabulary notes
+  
+  Observe Zotero item additions and updates, select ReadIN vocabulary notes, and enqueue their parent documents using the existing debounced Nutstore sync. Respect the existing opt-in setting and initial manual sync requirement; unregister the observer on shutdown. Add simulated notifier coverage and prepare plugin 0.2.28-beta.4.
+- fix: remove ReadIN dictionary label from exported meanings
+  
+  Strip the dictionary heading from the first ReadIN definition while retaining its contents and subsequent definition lines. Verify duplicate handling in the DOM test and prepare plugin 0.2.28-beta.3.
+- fix: omit ReadIN contextual meanings from wordbook exports
+  
+  Keep dictionary meanings and their continuation lines while excluding the ReadIN context section. Export an empty meanings list when no dictionary section is present. Add coverage and prepare plugin 0.2.28-beta.2.
+- feat: include ReadIN vocabulary in document wordbook exports
+  
+  Parse ReadIN vocabulary notes into the existing Nutstore wordbook format, retain source details, and stop on unsupported or inconsistent note structures. Allow choosing LexiNote or ReadIN for overlapping words, default to LexiNote, and preserve existing LexiNote identifiers when switching sources. Add browser coverage and prepare plugin 0.2.28-beta.1.
+
 ## 0.2.27 — 2026-12-18
 
 - 修复手动查询后保存的词条在重新选中原文时可能无法定位的问题，兼容笔记标题自定义属性缺失的情况。
