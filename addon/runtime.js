@@ -1060,7 +1060,9 @@ var LexiNoteRuntime = class {
       const originalWord = String(source.querySelector("b, strong")?.textContent || word).trim();
       const rawMeaning = meaning.innerHTML.replace(/<br\s*\/?\s*>/gi, "\n");
       const meaningDoc = new DOMParser().parseFromString(rawMeaning, "text/html");
-      const meanings = String(meaningDoc.body.textContent || "").split("\n").map(s => s.trim()).filter(Boolean);
+      const meaningLines = String(meaningDoc.body.textContent || "").split("\n").map(s => s.trim());
+      const dictionaryIndex = meaningLines.findIndex(line => /^词典[：:]/.test(line));
+      const meanings = dictionaryIndex < 0 ? [] : meaningLines.slice(dictionaryIndex).filter(Boolean);
       const sentence = sourceText.match(/^原文[：:]([\s\S]*?)(?:第\s*\d+\s*页|$)/)?.[1]?.trim() || "";
       const tags = [...sourceText.matchAll(/#([^#·]+)/g)].map(m => m[1].trim()).filter(Boolean);
       const url = sourceLink?.getAttribute("href") || "";

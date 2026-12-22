@@ -83,8 +83,10 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       check(alpha.meanings.includes('释义 alpha')&&exported.entries.filter(e=>e.normalizedWord==='alpha').length===1,'LexiNote duplicate wins by default');
       check(deviation.originalWord==='deviations'&&deviation.sourceSentence==='Some deviations occur.'&&deviation.source.pageLabel==='4','ReadIN source and original form exported');
       const readinID=deviation.id;app.config.wordbookDuplicatePreference='readin';exported=await app.exportWordbook(p);
-      check(exported.entries.find(e=>e.normalizedWord==='alpha').id===alpha.id&&exported.entries.find(e=>e.normalizedWord==='alpha').meanings[0].includes('语境释义'),'ReadIN duplicate uses existing LexiNote ID');
+      check(exported.entries.find(e=>e.normalizedWord==='alpha').id===alpha.id&&exported.entries.find(e=>e.normalizedWord==='alpha').meanings.join('\n')==='词典：词典释义','ReadIN duplicate retains LexiNote ID and only dictionary meanings');
       check(exported.entries.find(e=>e.word==='deviation').id===readinID,'ReadIN ID remains stable across exports');
+      readinNote.setNote(readinNote.getNote().replace('<br>词典：偏差',''));exported=await app.exportWordbook(p);
+      check(exported.entries.find(e=>e.word==='deviation').meanings.length===0,'ReadIN without dictionary meaning does not export contextual meaning');
       readinNote.setNote(readinNote.getNote().replace('2 个词','3 个词'));let badReadin=false;try{await app.exportWordbook(p);}catch(e){badReadin=e.message.includes('数量');}check(badReadin,'Malformed ReadIN count blocks export');
       readinNote.deleted=true;
       const openedBeforeDisable=openedNotes.length;app.config.openNoteAfterSave=false;
@@ -120,7 +122,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,37);
+    assert.equal(results.length,38);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');
