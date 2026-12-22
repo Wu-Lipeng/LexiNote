@@ -234,6 +234,15 @@
 
 ## Zotero 插件版本
 
+## 0.2.29 — 2026-12-22
+
+- Release Zotero plugin 0.2.29
+  
+  Add one-hour and one-day Nutstore minimum sync interval presets, allow longer custom intervals, and handle long timer waits without uploading early. Update the stable plugin update manifest.
+- feat: support long Nutstore automatic sync intervals
+  
+  Add one-hour and one-day presets, allow larger positive integer intervals, and segment long timer waits to prevent premature uploads. Preserve the debounce and minimum interval when queued uploads overlap, and avoid delaying the first automatic sync. Cover long waits and settings behavior; prepare plugin 0.2.29-beta.1.
+
 ## 0.2.28 — 2026-12-22
 
 - Release Zotero plugin 0.2.28
