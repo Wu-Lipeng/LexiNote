@@ -394,3 +394,30 @@ test('install manifest contains Zotero-required HTTPS update URL and bootstrap',
   assert.ok(manifest.applications.zotero.strict_max_version);
   assert.ok(fs.existsSync(require.resolve('../addon/bootstrap.js')));
 });
+
+test('reader sync button follows auto-sync visibility and per-document state', async () => {
+  const {app,context}=runtime();
+  context.Zotero.Items={getAsync:async id=>id===1?{parentID:42}:{id:42,isRegularItem:()=>true}};
+  const button={style:{},isConnected:true,setAttribute(k,v){this[k]=v;},addEventListener(k,v){this[k]=v;}};
+  app.renderSyncToolbar({reader:{itemID:1},doc:{createElement:()=>button,defaultView:{}},append:()=>{}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(button.hidden,true);
+  app.config.nutstoreAutoSync=true; app.refreshSyncToolbar();
+  assert.equal(button.hidden,false); assert.match(button.title,/尚未确认/);
+  app.setSyncState(42,'pending'); assert.match(button.title,/等待同步/);
+  app.setSyncState(42,'syncing'); assert.equal(button.disabled,true);
+  app.setSyncState(42,'error','网络异常'); assert.match(button.title,/网络异常/);
+  app.config.nutstoreAutoSync=false; app.refreshSyncToolbar(); assert.equal(button.hidden,true);
+});
+
+test('manual toolbar sync uses the clicked reader and serializes behind automatic upload', async () => {
+  const {app}=runtime(); const parent={id:42}; let release; const events=[];
+  app.toolbarParent=async()=>parent; app.isNutstoreConfigured=()=>true;
+  app.savedNutstoreFilename=async()=> 'book.json';
+  app.syncWordbookToNutstore=async(p,name)=>{events.push([p.id,name]);};
+  app.autoSyncQueues.set(42,new Promise(resolve=>{release=resolve;}));
+  const action=app.syncFromToolbar({itemID:1},{alert:()=>assert.fail('unexpected error')});
+  await new Promise(resolve=>setImmediate(resolve)); assert.equal(events.length,0);
+  release(); await action; assert.deepEqual(events,[[42,'book.json']]);
+  assert.equal(app.syncStates.get(42).state,'synced');
+});

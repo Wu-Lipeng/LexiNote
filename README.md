@@ -124,3 +124,5 @@ node --test tests/dom.test.cjs
 - https://www.zotero.org/support/dev/zotero_9_for_developers
 - https://www.zotero.org/support/dev/zotero_10_for_developers
 - https://www.zotero.org/support/dev/client_coding/javascript_api
+
+开启坚果云自动同步后，PDF 阅读器工具栏会显示云朵图标，提示本次会话中的等待、同步中、成功或失败状态；点击可立即同步当前文献词库。状态尚未确认时不会假定云端与本地一致。

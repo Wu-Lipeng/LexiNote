@@ -18,6 +18,10 @@ var LexiNoteRuntime = class {
     this.autoSyncQueues = new Map();
     this.autoSyncLastAt = new Map();
     this.autoSyncFailures = new Map();
+    this.syncToolbarButtons = new Set();
+    this.syncStates = new Map();
+    this.manualSyncs = new Set();
+    this.toolbarHandler = event => this.renderSyncToolbar(event);
     this.alive = true;
     this.handler = event => this.selection(event);
     this.readinObserver = { notify: (event, type, ids) => { void this.onReadinNotesChanged(event, type, ids).catch(error => Zotero.logError?.(error)); } };
@@ -39,8 +43,79 @@ var LexiNoteRuntime = class {
       scripts: [this.rootURI + "preferences.js"]
     });
     Zotero.Reader.registerEventListener("renderTextSelectionPopup", this.handler, this.id);
+    Zotero.Reader.registerEventListener("renderToolbar", this.toolbarHandler, this.id);
     this.readinObserverID = Zotero.Notifier.registerObserver(this.readinObserver, ["item"], "lexinote-readin");
     this.updateNoteLocatorScanning();
+  }
+  renderSyncToolbar({ reader, doc, append }) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "toolbar-button";
+    button.style.cssText = "font-size:17px;min-width:28px;cursor:pointer";
+    button.textContent = "☁";
+    button.addEventListener("click", () => { void this.syncFromToolbar(reader, doc.defaultView); });
+    const entry = { reader, button, parentID: null };
+    this.syncToolbarButtons.add(entry);
+    append(button);
+    void this.toolbarParent(reader).then(parent => { entry.parentID = Number(parent.id); this.refreshSyncToolbar(); }).catch(() => this.refreshSyncToolbar());
+    this.refreshSyncToolbar();
+  }
+  async toolbarParent(reader) {
+    const item = await Zotero.Items.getAsync(reader.itemID);
+    if (!item || item.deleted || !item.parentID) throw new Error("当前 PDF 没有所属文献。");
+    const parent = await Zotero.Items.getAsync(item.parentID);
+    if (!parent || parent.deleted || !parent.isRegularItem?.()) throw new Error("找不到当前 PDF 所属的文献。");
+    return parent;
+  }
+  setSyncState(parentID, state, message = "") {
+    this.syncStates.set(Number(parentID), { state, message });
+    this.refreshSyncToolbar();
+  }
+  refreshSyncToolbar() {
+    const labels = { unknown: "同步状态尚未确认", pending: "等待同步", syncing: "正在同步", synced: "本次会话已同步", error: "同步失败" };
+    const icons = { unknown: "☁", pending: "☁…", syncing: "☁↻", synced: "☁✓", error: "☁!" };
+    for (const entry of this.syncToolbarButtons) {
+      if (!entry.button.isConnected) { this.syncToolbarButtons.delete(entry); continue; }
+      const status = this.syncStates.get(entry.parentID) || { state: "unknown" };
+      entry.button.hidden = !this.config.nutstoreAutoSync;
+      entry.button.disabled = status.state === "syncing";
+      entry.button.textContent = icons[status.state];
+      entry.button.title = "坚果云：" + labels[status.state] + (status.message ? " — " + status.message : "") + "。点击立即同步当前词库";
+      entry.button.setAttribute("aria-label", entry.button.title);
+    }
+  }
+  async syncFromToolbar(reader, window) {
+    let parent, id, task;
+    try {
+      parent = await this.toolbarParent(reader);
+      id = Number(parent.id);
+      if (this.manualSyncs.has(id)) return;
+      this.manualSyncs.add(id);
+      const prior = this.autoSyncQueues.get(id) || Promise.resolve();
+      task = prior.catch(() => {}).then(async () => {
+        this.setSyncState(id, "syncing");
+        if (!this.isNutstoreConfigured()) throw new Error("请先保存完整的坚果云 WebDAV 设置。");
+        let filename = await this.savedNutstoreFilename(parent);
+        if (!filename) filename = await this.findNutstoreWordbookFilename(parent);
+        if (!filename) filename = await this.promptNutstoreFilename(window, parent);
+        await this.syncWordbookToNutstore(parent, filename, true);
+        this.autoSyncLastAt.set(id, Date.now());
+        this.autoSyncFailures.delete(id);
+        this.setSyncState(id, this.autoSyncTimers.has(id) ? "pending" : "synced");
+      });
+      this.autoSyncQueues.set(id, task);
+      this.setSyncState(id, "syncing");
+      await task;
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (parent) this.setSyncState(parent.id, message === "已取消坚果云同步。" ? "unknown" : "error", message);
+      if (message !== "已取消坚果云同步。") window.alert("坚果云同步失败：" + message);
+    } finally {
+      if (task) {
+        this.manualSyncs.delete(id);
+        if (this.autoSyncQueues.get(id) === task) this.autoSyncQueues.delete(id);
+      }
+    }
   }
   async onReadinNotesChanged(event, type, ids) {
     if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured() || type !== "item" || !["add", "modify"].includes(event)) return;
@@ -95,10 +170,11 @@ var LexiNoteRuntime = class {
   queueAutoSync(parent) {
     // LexiNote writes and ReadIN note notifications share the same queue.
     void this.scheduleAutoSync(parent).then(scheduled => {
-      if (!scheduled) this.autoSyncFailures.set(Number(parent?.id), "自动同步未配置或未找到对应的坚果云词库文件。");
+      if (!scheduled) { this.autoSyncFailures.set(Number(parent?.id), "自动同步未配置或未找到对应的坚果云词库文件。"); this.setSyncState(parent?.id, "error", "请检查配置或先手动同步。"); }
     }).catch(error => {
       const message = String(error?.message || error);
       this.autoSyncFailures.set(Number(parent?.id), message);
+      this.setSyncState(parent?.id, "error", message);
     });
   }
   async autoSyncWithTimeout(promise, milliseconds = 45000) {
@@ -124,15 +200,18 @@ var LexiNoteRuntime = class {
       }
       const remaining = this.autoSyncDelayMilliseconds(parentID) - this.config.nutstoreAutoSyncDebounce * 1000;
       if (remaining > 0) { if (!this.autoSyncTimers.has(parentID)) this.armAutoSyncTimer(parentID, remaining); return; }
+      this.setSyncState(parentID, "syncing");
       const result = await this.autoSyncWithTimeout(this.syncWordbookToNutstore(parent, filename, false));
       this.autoSyncLastAt.set(parentID, Date.now());
       this.autoSyncFailures.delete(parentID);
+      this.setSyncState(parentID, this.autoSyncTimers.has(parentID) ? "pending" : "synced");
     });
     this.autoSyncQueues.set(parentID, task);
     try { await task; }
     catch (error) {
       const message = String(error?.message || error);
       this.autoSyncFailures.set(parentID, message);
+      this.setSyncState(parentID, "error", message);
     }
     finally { if (this.autoSyncQueues.get(parentID) === task) this.autoSyncQueues.delete(parentID); }
   }
@@ -1881,6 +1960,9 @@ var LexiNoteRuntime = class {
     if (this.readinObserverID) Zotero.Notifier.unregisterObserver(this.readinObserverID);
     this.readinObserverID = null;
     Zotero.Reader.unregisterEventListener("renderTextSelectionPopup", this.handler);
+    Zotero.Reader.unregisterEventListener("renderToolbar", this.toolbarHandler);
+    for (const entry of this.syncToolbarButtons) entry.button.remove();
+    this.syncToolbarButtons.clear();
     for (const timer of this.autoSyncTimers.values()) clearTimeout(timer);
     this.autoSyncTimers.clear();
     clearInterval(this.noteLocatorTimer);
