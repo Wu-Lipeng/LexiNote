@@ -465,3 +465,28 @@ test('opening mapped wordbook checks only the saved cloud file', async () => {
   context.Zotero.HTTP.request=async()=>{throw Error('network error');};
   await assert.rejects(app.findNutstoreWordbookForOpen(parent,'book.json'),/network error/);assert.equal(scans,1);
 });
+
+test('reader toolbar paints before attachment and updates all readers independently', async () => {
+  const {app,context}=runtime({...base,nutstoreAutoSync:true});
+  context.Zotero.Items={getAsync:async id=>id===1?{parentID:101}:id===2?{parentID:102}:{id,isRegularItem:()=>true}};
+  app.isNutstoreConfigured=()=>false;
+  const make=()=>({style:{},isConnected:false,setAttribute(k,v){this[k]=v;},addEventListener(){}});
+  const first=make(),second=make();
+  app.renderSyncToolbar({reader:{itemID:1},doc:{createElementNS:()=>first,defaultView:{}},append:()=>{}});
+  app.renderSyncToolbar({reader:{itemID:2},doc:{createElementNS:()=>second,defaultView:{}},append:()=>{}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(first.innerHTML,/#8a9099/);assert.match(second.innerHTML,/#8a9099/);
+  first.isConnected=true;second.isConnected=true;
+  app.setSyncState(101,'synced');app.setSyncState(102,'error','网络错误');
+  assert.match(first.innerHTML,/#35a66a/);assert.match(second.innerHTML,/#dc5555/);
+  first.isConnected=false;app.setSyncState(102,'synced');
+  assert.match(second.innerHTML,/#35a66a/);assert.equal(app.syncToolbarButtons.size,1);
+});
+
+test('a broken reader DOM cannot prevent other toolbar buttons from updating', () => {
+  const {app}=runtime({...base,nutstoreAutoSync:true});
+  const bad={get isConnected(){throw Error('closed window');}};
+  const good={isConnected:true,style:{},setAttribute(){}};
+  app.syncToolbarButtons.add({button:bad,parentID:1});app.syncToolbarButtons.add({button:good,parentID:2});
+  app.setSyncState(2,'synced');assert.match(good.innerHTML,/#35a66a/);assert.equal(app.syncToolbarButtons.size,1);
+});

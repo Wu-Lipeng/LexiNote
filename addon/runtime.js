@@ -104,16 +104,24 @@ var LexiNoteRuntime = class {
     const spinner = '<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="#a2a8b0" stroke-opacity=".35" stroke-width="2.5"/><path d="M12 4a8 8 0 0 1 8 8" fill="none" stroke="#718096" stroke-width="2.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".8s" repeatCount="indefinite"/></path></svg>';
 
     for (const entry of this.syncToolbarButtons) {
-      if (!entry.button.isConnected) { this.syncToolbarButtons.delete(entry); continue; }
+      try {
+      if (entry.button.isConnected) entry.wasConnected = true;
+      else if (entry.wasConnected) { this.syncToolbarButtons.delete(entry); continue; }
       const status = this.syncStates.get(entry.parentID) || { state: "unknown" };
       const renderKey = JSON.stringify([this.config.nutstoreAutoSync, status.state, status.message || ""]);
       if (entry.renderKey === renderKey) continue;
-      entry.renderKey = renderKey;
       entry.button.hidden = !this.config.nutstoreAutoSync;
       entry.button.disabled = status.state === "syncing";
       entry.button.innerHTML = status.state === "syncing" ? spinner : cloud(colors[status.state] || colors.unknown);
       entry.button.title = "坚果云：" + labels[status.state] + (status.message ? " — " + status.message : "") + "。点击立即同步当前词库";
       entry.button.setAttribute("aria-label", entry.button.title);
+      entry.renderKey = renderKey;
+      } catch (error) {
+        // An unloaded reader can invalidate its DOM wrappers. Remove only its
+        // entry so other readers still receive their status updates.
+        this.syncToolbarButtons.delete(entry);
+        Zotero.logError?.(error);
+      }
     }
   }
   async syncFromToolbar(reader, window) {
