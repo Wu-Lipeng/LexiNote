@@ -65,18 +65,18 @@ var LexiNoteRuntime = class {
     this.refreshSyncToolbar();
   }
   syncOnReaderOpen(reader, parent) {
-    if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured() || this.readerSyncChecks.has(reader)) return;
+    if (!this.alive || !this.config.nutstoreAutoSync || this.readerSyncChecks.has(reader) || !this.isNutstoreConfigured()) return;
     this.readerSyncChecks.add(reader);
     const id = Number(parent.id);
     if (this.openSyncChecks.has(id) || this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
     this.setSyncState(id, "syncing", "正在检查坚果云词库");
     const task = (async () => {
-      const filename = await this.findNutstoreWordbookFilename(parent);
+      const saved = await this.savedNutstoreFilename(parent);
+      const filename = await this.findNutstoreWordbookForOpen(parent, saved);
       if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return;
       if (this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
       if (!filename) { this.setSyncState(id, "unknown", "未找到对应的坚果云词库"); return; }
       this.setSyncState(id, "found");
-      const saved = await this.savedNutstoreFilename(parent);
       if (!this.alive || !this.config.nutstoreAutoSync) return;
       if (saved !== filename) await this.saveNutstoreFilename(parent, filename);
       if (!this.alive || !this.config.nutstoreAutoSync) return;
@@ -106,6 +106,9 @@ var LexiNoteRuntime = class {
     for (const entry of this.syncToolbarButtons) {
       if (!entry.button.isConnected) { this.syncToolbarButtons.delete(entry); continue; }
       const status = this.syncStates.get(entry.parentID) || { state: "unknown" };
+      const renderKey = JSON.stringify([this.config.nutstoreAutoSync, status.state, status.message || ""]);
+      if (entry.renderKey === renderKey) continue;
+      entry.renderKey = renderKey;
       entry.button.hidden = !this.config.nutstoreAutoSync;
       entry.button.disabled = status.state === "syncing";
       entry.button.innerHTML = status.state === "syncing" ? spinner : cloud(colors[status.state] || colors.unknown);
@@ -362,6 +365,28 @@ var LexiNoteRuntime = class {
     }
     if (!allowLegacy || !target.zoteroItemKey || !Array.isArray(wordbook?.entries) || !wordbook.entries.length) return false;
     return wordbook.entries.every(entry => entry?.source?.zoteroItemKey === target.zoteroItemKey);
+  }
+  async findNutstoreWordbookForOpen(parent, saved) {
+    // A verified mapping avoids listing and downloading every wordbook on
+    // each reader open. Missing or mismatched files still use identity search.
+    if (saved) {
+      let response;
+      try {
+        response = await Zotero.HTTP.request("GET", this.nutstoreFileUrl(saved), {
+          headers: { "Authorization": this.nutstoreAuthorization() }, timeout: 30000
+        });
+      } catch (error) {
+        const status = error?.status || error?.xmlhttp?.status;
+        if (status !== 404) throw new Error("检查坚果云词库失败：" + (error?.message || "网络请求失败"));
+      }
+      if (response) {
+        try {
+          const wordbook = JSON.parse(response.responseText || response.response || "");
+          if (wordbook?.format === "lexinote-wordbook" && this.wordbookMatchesParent(wordbook, parent, true)) return saved;
+        } catch (_) { /* A malformed local mapping is resolved by identity search. */ }
+      }
+    }
+    return this.findNutstoreWordbookFilename(parent);
   }
   async findNutstoreWordbookFilename(parent) {
     const filenames = await this.nutstoreWordbookFilenames();

@@ -445,11 +445,23 @@ test('opening a reader finds an existing cloud wordbook and queues sync once', a
 });
 
 test('reader open does not create or sync a missing cloud file and reports lookup errors', async () => {
-  const {app}=runtime({...base,nutstoreAutoSync:true});app.isNutstoreConfigured=()=>true;let scheduled=0;
+  const {app}=runtime({...base,nutstoreAutoSync:true});app.isNutstoreConfigured=()=>true;app.savedNutstoreFilename=async()=>'';let scheduled=0;
   app.findNutstoreWordbookFilename=async()=>'';app.scheduleAutoSync=async()=>{scheduled++;};
   app.syncOnReaderOpen({}, {id:10});await app.openSyncChecks.get(10);
   assert.equal(app.syncStates.get(10).state,'unknown');assert.equal(scheduled,0);
   app.findNutstoreWordbookFilename=async()=>{throw Error('网络失败');};
   app.syncOnReaderOpen({}, {id:11});await app.openSyncChecks.get(11);
   assert.equal(app.syncStates.get(11).state,'error');assert.match(app.syncStates.get(11).message,/网络失败/);
+});
+
+
+test('opening mapped wordbook checks only the saved cloud file', async () => {
+  const {app,context}=runtime(); const parent={id:9,libraryID:1,key:'PARENT'};let gets=0,scans=0;
+  app.nutstoreAuthorization=()=> 'test'; app.findNutstoreWordbookFilename=async()=>{scans++;return 'fallback.json';};
+  context.Zotero.HTTP={request:async(method)=>{assert.equal(method,'GET');gets++;return {responseText:JSON.stringify({format:'lexinote-wordbook',source:{zoteroLibrary:'user',zoteroItemKey:'PARENT'}})};}};
+  assert.equal(await app.findNutstoreWordbookForOpen(parent,'book.json'),'book.json');assert.equal(gets,1);assert.equal(scans,0);
+  context.Zotero.HTTP.request=async()=>{let error=Error('missing');error.status=404;throw error;};
+  assert.equal(await app.findNutstoreWordbookForOpen(parent,'book.json'),'fallback.json');assert.equal(scans,1);
+  context.Zotero.HTTP.request=async()=>{throw Error('network error');};
+  await assert.rejects(app.findNutstoreWordbookForOpen(parent,'book.json'),/network error/);assert.equal(scans,1);
 });
