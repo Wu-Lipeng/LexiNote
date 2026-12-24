@@ -433,3 +433,22 @@ test('reader toolbar restores DOM wrappers before constructing its HTML button',
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(restored,true);assert.equal(namespace,'http://www.w3.org/1999/xhtml');
 });
+
+test('opening a reader finds an existing cloud wordbook and queues sync once', async () => {
+  const {app}=runtime({...base,nutstoreAutoSync:true}); const parent={id:42}; const reader={}; let scans=0,scheduled=0,saved='';
+  app.isNutstoreConfigured=()=>true; app.findNutstoreWordbookFilename=async()=>{scans++;return 'paper.json';};
+  app.savedNutstoreFilename=async()=>''; app.saveNutstoreFilename=async(_p,n)=>{saved=n;};
+  app.scheduleAutoSync=async()=>{scheduled++;app.setSyncState(42,'pending');return true;};
+  app.syncOnReaderOpen(reader,parent); await app.openSyncChecks.get(42); app.syncOnReaderOpen(reader,parent);
+  assert.equal(scans,1);assert.equal(saved,'paper.json');assert.equal(scheduled,1);assert.equal(app.syncStates.get(42).state,'pending');
+});
+
+test('reader open does not create or sync a missing cloud file and reports lookup errors', async () => {
+  const {app}=runtime({...base,nutstoreAutoSync:true});app.isNutstoreConfigured=()=>true;let scheduled=0;
+  app.findNutstoreWordbookFilename=async()=>'';app.scheduleAutoSync=async()=>{scheduled++;};
+  app.syncOnReaderOpen({}, {id:10});await app.openSyncChecks.get(10);
+  assert.equal(app.syncStates.get(10).state,'unknown');assert.equal(scheduled,0);
+  app.findNutstoreWordbookFilename=async()=>{throw Error('网络失败');};
+  app.syncOnReaderOpen({}, {id:11});await app.openSyncChecks.get(11);
+  assert.equal(app.syncStates.get(11).state,'error');assert.match(app.syncStates.get(11).message,/网络失败/);
+});

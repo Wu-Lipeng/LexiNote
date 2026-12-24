@@ -21,6 +21,8 @@ var LexiNoteRuntime = class {
     this.syncToolbarButtons = new Set();
     this.syncStates = new Map();
     this.manualSyncs = new Set();
+    this.readerSyncChecks = new WeakSet();
+    this.openSyncChecks = new Map();
     this.toolbarHandler = event => this.renderSyncToolbar(event);
     this.alive = true;
     this.handler = event => this.selection(event);
@@ -59,8 +61,29 @@ var LexiNoteRuntime = class {
     const entry = { reader, button, parentID: null };
     this.syncToolbarButtons.add(entry);
     append(button);
-    void this.toolbarParent(reader).then(parent => { entry.parentID = Number(parent.id); this.refreshSyncToolbar(); }).catch(() => this.refreshSyncToolbar());
+    void this.toolbarParent(reader).then(parent => { entry.parentID = Number(parent.id); this.refreshSyncToolbar(); this.syncOnReaderOpen(reader, parent); }).catch(() => this.refreshSyncToolbar());
     this.refreshSyncToolbar();
+  }
+  syncOnReaderOpen(reader, parent) {
+    if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured() || this.readerSyncChecks.has(reader)) return;
+    this.readerSyncChecks.add(reader);
+    const id = Number(parent.id);
+    if (this.openSyncChecks.has(id) || this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
+    this.setSyncState(id, "syncing", "正在检查坚果云词库");
+    const task = (async () => {
+      const filename = await this.findNutstoreWordbookFilename(parent);
+      if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return;
+      if (this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
+      if (!filename) { this.setSyncState(id, "unknown", "未找到对应的坚果云词库"); return; }
+      const saved = await this.savedNutstoreFilename(parent);
+      if (!this.alive || !this.config.nutstoreAutoSync) return;
+      if (saved !== filename) await this.saveNutstoreFilename(parent, filename);
+      if (!this.alive || !this.config.nutstoreAutoSync) return;
+      if (!this.autoSyncQueues.has(id) && !this.autoSyncTimers.has(id)) await this.scheduleAutoSync(parent);
+    })().catch(error => {
+      if (this.alive && this.config.nutstoreAutoSync && !this.autoSyncQueues.has(id) && !this.autoSyncTimers.has(id)) this.setSyncState(id, "error", String(error?.message || error));
+    }).finally(() => { if (this.openSyncChecks.get(id) === task) this.openSyncChecks.delete(id); });
+    this.openSyncChecks.set(id, task);
   }
   async toolbarParent(reader) {
     const item = await Zotero.Items.getAsync(reader.itemID);
@@ -170,6 +193,7 @@ var LexiNoteRuntime = class {
     const parentID = Number(parent.id);
     const delay = this.autoSyncDelayMilliseconds(parentID);
     this.armAutoSyncTimer(parentID, delay);
+    this.setSyncState(parentID, "pending");
     return true;
   }
   queueAutoSync(parent) {
@@ -396,6 +420,10 @@ var LexiNoteRuntime = class {
     this.config = runtimeConfig;
     this.revision++;
     this.updateNoteLocatorScanning();
+    this.refreshSyncToolbar();
+    if (this.config.nutstoreAutoSync) for (const entry of this.syncToolbarButtons) {
+      void this.toolbarParent(entry.reader).then(parent => this.syncOnReaderOpen(entry.reader, parent)).catch(() => {});
+    }
     this.clearCache();
     for (const popup of [...this.popups]) popup.dispose();
   }
