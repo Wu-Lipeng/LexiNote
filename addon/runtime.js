@@ -48,7 +48,10 @@ var LexiNoteRuntime = class {
     this.updateNoteLocatorScanning();
   }
   renderSyncToolbar({ reader, doc, append }) {
-    const button = doc.createElement("button");
+    // Reader event documents arrive with waived Xrays. Restore the DOM
+    // wrappers before creating and configuring HTML elements, as for popups.
+    if (typeof Components !== "undefined") doc = Components.utils.unwaiveXrays(doc);
+    const button = doc.createElementNS("http://www.w3.org/1999/xhtml", "button");
     button.type = "button";
     button.className = "toolbar-button";
     button.style.cssText = "font-size:17px;min-width:28px;cursor:pointer";

@@ -399,7 +399,7 @@ test('reader sync button follows auto-sync visibility and per-document state', a
   const {app,context}=runtime();
   context.Zotero.Items={getAsync:async id=>id===1?{parentID:42}:{id:42,isRegularItem:()=>true}};
   const button={style:{},isConnected:true,setAttribute(k,v){this[k]=v;},addEventListener(k,v){this[k]=v;}};
-  app.renderSyncToolbar({reader:{itemID:1},doc:{createElement:()=>button,defaultView:{}},append:()=>{}});
+  app.renderSyncToolbar({reader:{itemID:1},doc:{createElementNS:()=>button,defaultView:{}},append:()=>{}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.hidden,true);
   app.config.nutstoreAutoSync=true; app.refreshSyncToolbar();
@@ -420,4 +420,15 @@ test('manual toolbar sync uses the clicked reader and serializes behind automati
   await new Promise(resolve=>setImmediate(resolve)); assert.equal(events.length,0);
   release(); await action; assert.deepEqual(events,[[42,'book.json']]);
   assert.equal(app.syncStates.get(42).state,'synced');
+});
+
+test('reader toolbar restores DOM wrappers before constructing its HTML button', async () => {
+  const {app,context}=runtime(); let restored=false, namespace='';
+  const button={style:{},isConnected:true,setAttribute(){},addEventListener(){}};
+  const doc={createElementNS(ns,name){namespace=ns;assert.equal(name,'button');return button;},defaultView:{}};
+  context.Components={utils:{unwaiveXrays(value){assert.equal(value,'wrapped');restored=true;return doc;}}};
+  app.toolbarParent=async()=>({id:1});
+  app.renderSyncToolbar({reader:{itemID:2},doc:'wrapped',append:()=>{}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(restored,true);assert.equal(namespace,'http://www.w3.org/1999/xhtml');
 });
