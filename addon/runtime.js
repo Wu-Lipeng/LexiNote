@@ -69,9 +69,11 @@ var LexiNoteRuntime = class {
     this.readerSyncChecks.add(reader);
     const id = Number(parent.id);
     if (this.openSyncChecks.has(id) || this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
-    this.setSyncState(id, "syncing", "正在检查坚果云词库");
+    this.setSyncState(id, "unknown", "正在检查本地同步记录");
     const task = (async () => {
       const saved = await this.savedNutstoreFilename(parent);
+      if (!this.alive || !this.config.nutstoreAutoSync || this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
+      this.setSyncState(id, saved ? "syncing" : "unknown", saved ? "正在检查坚果云词库" : "本地没有文件名记录，正在云端查找");
       const filename = await this.findNutstoreWordbookForOpen(parent, saved);
       if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return;
       if (this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;

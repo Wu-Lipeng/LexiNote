@@ -490,3 +490,13 @@ test('a broken reader DOM cannot prevent other toolbar buttons from updating', (
   app.syncToolbarButtons.add({button:bad,parentID:1});app.syncToolbarButtons.add({button:good,parentID:2});
   app.setSyncState(2,'synced');assert.match(good.innerHTML,/#35a66a/);assert.equal(app.syncToolbarButtons.size,1);
 });
+
+test('missing local filename stays gray while cloud lookup runs', async () => {
+  const {app}=runtime({...base,nutstoreAutoSync:true}); app.isNutstoreConfigured=()=>true;
+  let finishLookup;app.savedNutstoreFilename=async()=>'';
+  app.findNutstoreWordbookForOpen=()=>new Promise(resolve=>{finishLookup=resolve;});
+  app.saveNutstoreFilename=async()=>{};app.scheduleAutoSync=async()=>true;
+  app.syncOnReaderOpen({}, {id:55});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(app.syncStates.get(55).state,'unknown');assert.match(app.syncStates.get(55).message,/正在云端查找/);
+  finishLookup('paper.json');await app.openSyncChecks.get(55);assert.equal(app.syncStates.get(55).state,'found');
+});
