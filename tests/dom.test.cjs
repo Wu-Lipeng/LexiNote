@@ -34,6 +34,15 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       window.Services={prompt:{BUTTON_POS_0:1,BUTTON_POS_1:256,BUTTON_TITLE_IS_STRING:127,confirmEx:()=>1},logins:{findLogins:()=>[],removeLogin:()=>{}}};
       const app=new LexiNoteRuntime({id:'test',rootURI:''});window.Zotero.LexiNote=app;
       app.getKey=()=>'';app.setKey=async()=>{};
+      const onlyReadin=new Item('journalArticle');await onlyReadin.saveTx();
+      const onlyNote=new Item('note');onlyNote.parentID=onlyReadin.id;onlyNote.setNote('<h1>ReadIN 词汇</h1>');await onlyNote.saveTx();
+      await Promise.all([app.saveNutstoreFilename(onlyReadin,'paper.json'),app.saveNutstoreFilename(onlyReadin,'paper.json')]);
+      const created=onlyReadin.getNotes().map(id=>store.get(id)).filter(n=>n.hasTag(app.tag));
+      check(created.length===1,'Concurrent sync creates one LexiNote notebook');
+      check(!created[0].getNote().includes('<h3') && await app.savedNutstoreFilename(onlyReadin)==='paper.json','Empty notebook retains sync filename');
+      const readonly=new Item('journalArticle');readonly.readOnly=true;await readonly.saveTx();
+      let readonlyRejected=false;try { await app.saveNutstoreFilename(readonly,'paper.json'); } catch(e) { readonlyRejected=e.message.includes('只读'); }
+      check(readonlyRejected && readonly.getNotes().length===0,'Read-only library does not create a notebook');
       const p=new Item('journalArticle');await p.saveTx();
       const a=new Item('attachment');a.parentID=p.id;await a.saveTx();
       const a2=new Item('attachment');a2.parentID=p.id;await a2.saveTx();
@@ -128,7 +137,7 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
       app.stop();
       return results;
     });
-    assert.equal(results.length,40);
+    assert.equal(results.length,43);
     const markup=fs.readFileSync(path.resolve(__dirname,'../addon/preferences.xhtml'),'utf8');
     await page.evaluate(markup=>{
       const parsed=new DOMParser().parseFromString(markup,'application/xml');
@@ -210,6 +219,6 @@ test('DOM note integrity, popup interaction and settings round trip',async()=>{
     assert.equal(await page.evaluate(()=>{const event=new Event('close',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),false);
     await page.evaluate(()=>document.getElementById('lexinote-test').click());
     await page.waitForFunction(()=>document.getElementById('lexinote-status').textContent.includes('测试成功'));
-    console.log('20 DOM/data assertions plus settings save and test passed (simulated Zotero).');
+    console.log('43 DOM/data assertions plus settings save and test passed (simulated Zotero).');
   } finally {await browser.close();}
 });

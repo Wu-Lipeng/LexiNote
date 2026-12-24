@@ -1268,12 +1268,31 @@ var LexiNoteRuntime = class {
     if (values.size > 1) throw new Error("当前文献的多个 LexiNote 生词本记录了不同的坚果云文件名，请先整理生词本后再同步。");
     return [...values][0] || "";
   }
-  async saveNutstoreFilename(parent, filename) {
+  saveNutstoreFilename(parent, filename) {
+    // Share the word-save queue to prevent concurrent creation or lost edits.
+    const pending = this.noteQueue.then(() => this.writeNutstoreFilename(parent, filename));
+    this.noteQueue = pending.catch(() => {});
+    return pending;
+  }
+  async writeNutstoreFilename(parent, filename) {
     const safeFilename = this.nutstoreFilename(filename);
     const notes = await Zotero.Items.getAsync(parent.getNotes());
+    const notebooks = notes.filter(note => !note.deleted && note.hasTag?.(this.tag));
+    if (!notebooks.length) {
+      if (!parent.isEditable?.()) throw new Error("同步完成，但文献库只读，无法创建 LexiNote 生词本记录同步文件名。");
+      const note = new Zotero.Item("note");
+      note.libraryID = parent.libraryID;
+      note.parentID = parent.id;
+      note.addTag(this.tag);
+      const document = new DOMParser().parseFromString('<div data-schema-version="9"><h1>生词本 · LexiNote</h1></div>', "text/html");
+      document.body.querySelector("div[data-schema-version]").dataset.lexinoteNutstoreFilename = safeFilename;
+      note.setNote(document.body.innerHTML);
+      await note.saveTx();
+      return safeFilename;
+    }
     let saved = 0;
-    for (const note of notes) {
-      if (note.deleted || !note.hasTag?.(this.tag) || !note.isEditable?.()) continue;
+    for (const note of notebooks) {
+      if (!note.isEditable?.()) continue;
       const document = new DOMParser().parseFromString(note.getNote(), "text/html");
       const root = document.body.querySelector("div[data-schema-version]") || document.body;
       root.dataset.lexinoteNutstoreFilename = safeFilename;
