@@ -234,6 +234,39 @@
 
 ## Zotero 插件版本
 
+## 0.2.30 — 2026-12-24
+
+- Release Zotero plugin 0.2.30
+  
+  Promote the tested Nutstore reader toolbar and ReadIN-only sync improvements to the stable release. Update the Zotero update manifest to the matching 0.2.30 GitHub Release package.
+- Keep cloud icon gray while looking up unmapped wordbooks
+  
+  Show a gray status while checking the cloud for a document without a locally recorded filename, then switch to found or error status when the lookup completes. Cover delayed lookups and prepare 0.2.30-beta.9.
+- Fix cloud status icons in multiple readers
+  
+  Paint toolbar buttons while their reader is still attaching, retain unconnected new buttons for later status updates, and isolate failures from closed reader DOM wrappers. Add multi-reader and invalid DOM regression tests; prepare 0.2.30-beta.8.
+- Reduce Nutstore checks when opening readers
+  
+  Verify the recorded cloud wordbook directly before falling back to a full identity search, surface request failures, and skip unchanged toolbar DOM updates. Add coverage for mapped-file requests and missing or failed files; prepare 0.2.30-beta.7.
+- Show green cloud when an existing wordbook is found
+  
+  Display a green found state immediately when the remote wordbook is identified, retain it while the opening sync is queued, show the loading indicator during upload, and report failures in red. Update state tests and prepare 0.2.30-beta.6.
+- Sync existing cloud wordbook when opening a PDF
+  
+  Check for the document's existing Nutstore wordbook when a reader opens or automatic sync is enabled, recover its mapping, and queue an upload respecting sync intervals. Keep missing files uncreated, display lookup errors, and prevent duplicate checks. Add coverage for existing and missing files and prepare 0.2.30-beta.5.
+- Improve Nutstore toolbar status icons
+  
+  Replace text symbols with colored vector cloud icons for unknown, pending, success and failure states, and use a separate animated spinner during uploads. Verify status colors and loading indicator; prepare 0.2.30-beta.4.
+- Create an empty LexiNote notebook for ReadIN-only sync
+  
+  When a document has no LexiNote notebook, create a tagged empty note to retain the Nutstore filename. Serialize filename writes with word saves to avoid duplicate notebooks and preserve a clear error for read-only libraries. Add simulated Zotero tests for concurrent creation, filename persistence, and read-only behavior; prepare 0.2.30-beta.3.
+- Fix reader sync button DOM access in Zotero
+  
+  Restore Xray wrappers on the reader event document before creating the toolbar button, and create it in the HTML namespace to match the existing reader popup integration. Add a regression test for wrapper restoration and prepare plugin 0.2.30-beta.2.
+- Add Nutstore sync status button to PDF reader toolbar
+  
+  Show the current document's session sync state only while automatic sync is enabled. Let users trigger a manual upload using the existing filename discovery and confirmation flow, serialize uploads per wordbook, and surface errors in the toolbar. Add coverage for visibility, state updates, and upload ordering; prepare plugin 0.2.30-beta.1.
+
 ## 0.2.29 — 2026-12-22
 
 - Release Zotero plugin 0.2.29
