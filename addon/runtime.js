@@ -75,11 +75,12 @@ var LexiNoteRuntime = class {
       if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return;
       if (this.autoSyncQueues.has(id) || this.autoSyncTimers.has(id)) return;
       if (!filename) { this.setSyncState(id, "unknown", "未找到对应的坚果云词库"); return; }
+      this.setSyncState(id, "found");
       const saved = await this.savedNutstoreFilename(parent);
       if (!this.alive || !this.config.nutstoreAutoSync) return;
       if (saved !== filename) await this.saveNutstoreFilename(parent, filename);
       if (!this.alive || !this.config.nutstoreAutoSync) return;
-      if (!this.autoSyncQueues.has(id) && !this.autoSyncTimers.has(id)) await this.scheduleAutoSync(parent);
+      if (!this.autoSyncQueues.has(id) && !this.autoSyncTimers.has(id)) await this.scheduleAutoSync(parent, { keepFoundState: true });
     })().catch(error => {
       if (this.alive && this.config.nutstoreAutoSync && !this.autoSyncQueues.has(id) && !this.autoSyncTimers.has(id)) this.setSyncState(id, "error", String(error?.message || error));
     }).finally(() => { if (this.openSyncChecks.get(id) === task) this.openSyncChecks.delete(id); });
@@ -97,8 +98,8 @@ var LexiNoteRuntime = class {
     this.refreshSyncToolbar();
   }
   refreshSyncToolbar() {
-    const labels = { unknown: "同步状态尚未确认", pending: "等待同步", syncing: "正在同步", synced: "本次会话已同步", error: "同步失败" };
-    const colors = { unknown: "#8a9099", pending: "#d5962c", synced: "#35a66a", error: "#dc5555" };
+    const labels = { unknown: "同步状态尚未确认", pending: "等待同步", found: "已找到云端词库，等待同步", syncing: "正在同步", synced: "本次会话已同步", error: "同步失败" };
+    const colors = { unknown: "#8a9099", pending: "#d5962c", found: "#35a66a", synced: "#35a66a", error: "#dc5555" };
     const cloud = color => '<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="' + color + '" d="M18.3 10.1A6.5 6.5 0 0 0 5.8 8.5 4.8 4.8 0 0 0 6 18h12a4 4 0 0 0 .3-7.9Z"/></svg>';
     const spinner = '<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="#a2a8b0" stroke-opacity=".35" stroke-width="2.5"/><path d="M12 4a8 8 0 0 1 8 8" fill="none" stroke="#718096" stroke-width="2.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".8s" repeatCount="indefinite"/></path></svg>';
 
@@ -180,7 +181,7 @@ var LexiNoteRuntime = class {
     };
     arm();
   }
-  async scheduleAutoSync(parent) {
+  async scheduleAutoSync(parent, { keepFoundState = false } = {}) {
     if (!this.alive || !this.config.nutstoreAutoSync || !this.isNutstoreConfigured()) return false;
     let filename = await this.savedNutstoreFilename(parent);
     // Automatic sync must never create a remote file: the first upload remains
@@ -193,7 +194,7 @@ var LexiNoteRuntime = class {
     const parentID = Number(parent.id);
     const delay = this.autoSyncDelayMilliseconds(parentID);
     this.armAutoSyncTimer(parentID, delay);
-    this.setSyncState(parentID, "pending");
+    if (!keepFoundState || this.syncStates.get(parentID)?.state !== "found") this.setSyncState(parentID, "pending");
     return true;
   }
   queueAutoSync(parent) {

@@ -406,6 +406,7 @@ test('reader sync button follows auto-sync visibility and per-document state', a
   assert.equal(button.hidden,false); assert.match(button.title,/尚未确认/); assert.match(button.innerHTML,/#8a9099/);
   app.setSyncState(42,'pending'); assert.match(button.title,/等待同步/); assert.match(button.innerHTML,/#d5962c/);
   app.setSyncState(42,'syncing'); assert.equal(button.disabled,true); assert.match(button.innerHTML,/<animateTransform/); assert.doesNotMatch(button.innerHTML,/#35a66a|#dc5555/);
+  app.setSyncState(42,'found'); assert.match(button.innerHTML,/#35a66a/); assert.match(button.title,/已找到云端词库/);
   app.setSyncState(42,'synced'); assert.match(button.innerHTML,/#35a66a/);
   app.setSyncState(42,'error','网络异常'); assert.match(button.title,/网络异常/); assert.match(button.innerHTML,/#dc5555/);
   app.config.nutstoreAutoSync=false; app.refreshSyncToolbar(); assert.equal(button.hidden,true);
@@ -438,9 +439,9 @@ test('opening a reader finds an existing cloud wordbook and queues sync once', a
   const {app}=runtime({...base,nutstoreAutoSync:true}); const parent={id:42}; const reader={}; let scans=0,scheduled=0,saved='';
   app.isNutstoreConfigured=()=>true; app.findNutstoreWordbookFilename=async()=>{scans++;return 'paper.json';};
   app.savedNutstoreFilename=async()=>''; app.saveNutstoreFilename=async(_p,n)=>{saved=n;};
-  app.scheduleAutoSync=async()=>{scheduled++;app.setSyncState(42,'pending');return true;};
+  app.scheduleAutoSync=async(_p,options)=>{scheduled++;assert.equal(options.keepFoundState,true);return true;};
   app.syncOnReaderOpen(reader,parent); await app.openSyncChecks.get(42); app.syncOnReaderOpen(reader,parent);
-  assert.equal(scans,1);assert.equal(saved,'paper.json');assert.equal(scheduled,1);assert.equal(app.syncStates.get(42).state,'pending');
+  assert.equal(scans,1);assert.equal(saved,'paper.json');assert.equal(scheduled,1);assert.equal(app.syncStates.get(42).state,'found');
 });
 
 test('reader open does not create or sync a missing cloud file and reports lookup errors', async () => {
