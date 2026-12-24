@@ -54,8 +54,7 @@ var LexiNoteRuntime = class {
     const button = doc.createElementNS("http://www.w3.org/1999/xhtml", "button");
     button.type = "button";
     button.className = "toolbar-button";
-    button.style.cssText = "font-size:17px;min-width:28px;cursor:pointer";
-    button.textContent = "☁";
+    button.style.cssText = "min-width:28px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center";
     button.addEventListener("click", () => { void this.syncFromToolbar(reader, doc.defaultView); });
     const entry = { reader, button, parentID: null };
     this.syncToolbarButtons.add(entry);
@@ -76,13 +75,16 @@ var LexiNoteRuntime = class {
   }
   refreshSyncToolbar() {
     const labels = { unknown: "同步状态尚未确认", pending: "等待同步", syncing: "正在同步", synced: "本次会话已同步", error: "同步失败" };
-    const icons = { unknown: "☁", pending: "☁…", syncing: "☁↻", synced: "☁✓", error: "☁!" };
+    const colors = { unknown: "#8a9099", pending: "#d5962c", synced: "#35a66a", error: "#dc5555" };
+    const cloud = color => '<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="' + color + '" d="M18.3 10.1A6.5 6.5 0 0 0 5.8 8.5 4.8 4.8 0 0 0 6 18h12a4 4 0 0 0 .3-7.9Z"/></svg>';
+    const spinner = '<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="#a2a8b0" stroke-opacity=".35" stroke-width="2.5"/><path d="M12 4a8 8 0 0 1 8 8" fill="none" stroke="#718096" stroke-width="2.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".8s" repeatCount="indefinite"/></path></svg>';
+
     for (const entry of this.syncToolbarButtons) {
       if (!entry.button.isConnected) { this.syncToolbarButtons.delete(entry); continue; }
       const status = this.syncStates.get(entry.parentID) || { state: "unknown" };
       entry.button.hidden = !this.config.nutstoreAutoSync;
       entry.button.disabled = status.state === "syncing";
-      entry.button.textContent = icons[status.state];
+      entry.button.innerHTML = status.state === "syncing" ? spinner : cloud(colors[status.state] || colors.unknown);
       entry.button.title = "坚果云：" + labels[status.state] + (status.message ? " — " + status.message : "") + "。点击立即同步当前词库";
       entry.button.setAttribute("aria-label", entry.button.title);
     }

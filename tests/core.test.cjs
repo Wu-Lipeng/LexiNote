@@ -403,10 +403,11 @@ test('reader sync button follows auto-sync visibility and per-document state', a
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.hidden,true);
   app.config.nutstoreAutoSync=true; app.refreshSyncToolbar();
-  assert.equal(button.hidden,false); assert.match(button.title,/尚未确认/);
-  app.setSyncState(42,'pending'); assert.match(button.title,/等待同步/);
-  app.setSyncState(42,'syncing'); assert.equal(button.disabled,true);
-  app.setSyncState(42,'error','网络异常'); assert.match(button.title,/网络异常/);
+  assert.equal(button.hidden,false); assert.match(button.title,/尚未确认/); assert.match(button.innerHTML,/#8a9099/);
+  app.setSyncState(42,'pending'); assert.match(button.title,/等待同步/); assert.match(button.innerHTML,/#d5962c/);
+  app.setSyncState(42,'syncing'); assert.equal(button.disabled,true); assert.match(button.innerHTML,/<animateTransform/); assert.doesNotMatch(button.innerHTML,/#35a66a|#dc5555/);
+  app.setSyncState(42,'synced'); assert.match(button.innerHTML,/#35a66a/);
+  app.setSyncState(42,'error','网络异常'); assert.match(button.title,/网络异常/); assert.match(button.innerHTML,/#dc5555/);
   app.config.nutstoreAutoSync=false; app.refreshSyncToolbar(); assert.equal(button.hidden,true);
 });
 
